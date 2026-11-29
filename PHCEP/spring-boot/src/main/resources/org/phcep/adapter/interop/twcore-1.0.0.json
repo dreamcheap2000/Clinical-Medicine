@@ -1,0 +1,65 @@
+{
+  "packageId": "tw.gov.mohw.twcore",
+  "version": "1.0.0",
+  "fhirVersion": "4.0.1",
+  "releaseDate": "2025-12-10",
+  "canonical": "https://twcore.mohw.gov.tw/ig/twcore/StructureDefinition/",
+  "profiles": {
+    "Bundle": [
+      "Bundle-twcore",
+      "Bundle-message-twcore"
+    ],
+    "Patient": [
+      "Patient-twcore"
+    ],
+    "Encounter": [
+      "Encounter-twcore"
+    ],
+    "Condition": [
+      "Condition-twcore"
+    ],
+    "DiagnosticReport": [
+      "DiagnosticReport-twcore"
+    ],
+    "ImagingStudy": [
+      "ImagingStudy-twcore"
+    ],
+    "Procedure": [
+      "Procedure-twcore"
+    ],
+    "ServiceRequest": [
+      "ServiceRequest-twcore"
+    ],
+    "MessageHeader": [
+      "MessageHeader-twcore"
+    ],
+    "Observation": [
+      "Observation-averageBloodPressure-twcore",
+      "Observation-bloodPressure-twcore",
+      "Observation-bmi-twcore",
+      "Observation-body-height-twcore",
+      "Observation-body-temperature-twcore",
+      "Observation-body-weight-twcore",
+      "Observation-careExperiencePreference-twcore",
+      "Observation-clinical-result-twcore",
+      "Observation-ecg-twcore",
+      "Observation-head-circumference-twcore",
+      "Observation-heart-rate-twcore",
+      "Observation-laboratoryResult-twcore",
+      "Observation-occupation-twcore",
+      "Observation-pediatric-bmi-age-twcore",
+      "Observation-pediatric-head-circumference-twcore",
+      "Observation-pediatric-weight-height-twcore",
+      "Observation-pregnancy-intent-twcore",
+      "Observation-pregnancy-status-twcore",
+      "Observation-pulse-oximetry-twcore",
+      "Observation-respiratory-rate-twcore",
+      "Observation-screening-assessment-twcore",
+      "Observation-sexual-orientation-twcore",
+      "Observation-simple-twcore",
+      "Observation-smoking-status-twcore",
+      "Observation-treatment-intervention-preference-twcore",
+      "Observation-vitalSigns-twcore"
+    ]
+  }
+}

@@ -23,7 +23,8 @@ test('workbook inventories current runtime and Apps Script property names', () =
   const names = new Set();
   const envExamples = [
     path.join(root, 'gateway', '.env.example'),
-    path.join(root, 'nhi-cloud', '.env.example')
+    path.join(root, 'nhi-cloud', '.env.example'),
+    path.join(root, 'spring-boot', '.env.example')
   ];
   envExamples.forEach(file => collect(read(file), /^([A-Z][A-Z0-9_]*)=/gm)
     .forEach(name => names.add(name)));
@@ -72,6 +73,7 @@ test('workbook links resolve and required operator sections remain present', () 
   for (const heading of [
     'Clinician quick start', 'Secrets and properties inventory',
     'Render PHCEP gateway environment', 'Spring Boot bridge rollout',
+    'TW Core FHIR / HL7 normalization rollout',
     'Monitoring and troubleshooting', 'Secret rotation and recovery',
     'Release acceptance and rollback checklist'
   ]) assert.match(workbook, new RegExp(heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));

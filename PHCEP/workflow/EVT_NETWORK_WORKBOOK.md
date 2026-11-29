@@ -589,6 +589,8 @@ Deliver:
 - PostgreSQL version/event/idempotency schema;
 - branch RBAC and on-call assignments;
 - structured audit and monitoring;
+- disabled-by-default signed TW Core FHIR / HL7 v2 normalization boundary, with
+  the current supported-subset validator and pseudonymized references;
 - no PHI initially or synthetic-only test data.
 
 Gate: security and resilience acceptance, restore drill, and no public PHI path.
@@ -597,6 +599,9 @@ Gate: security and resilience acceptance, restore drill, and no public PHI path.
 
 Deliver:
 
+- approved integration-engine handoff for TW Core FHIR and/or HL7 v2 using the
+  PHCEP Spring internal normalizer;
+- official TW Core package validation in addition to the PHCEP subset checks;
 - verified patient/encounter matching;
 - read-only approved observations and source references;
 - PACS internal imaging reference;
@@ -604,7 +609,9 @@ Deliver:
 - shadow-mode usability and accuracy review.
 
 Gate: information owners and clinical governance approve a limited branch pilot.
-No order, treatment or transfer write-back.
+No order, treatment or transfer write-back. A normalized or valid HL7/FHIR
+message is not an EVT consultation request, clinical review or receiving-site
+acceptance.
 
 ### Phase 5 — controlled live coordination pilot
 

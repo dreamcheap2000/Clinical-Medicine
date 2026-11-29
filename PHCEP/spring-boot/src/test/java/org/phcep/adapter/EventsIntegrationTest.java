@@ -25,14 +25,21 @@ class EventsIntegrationTest {
     @MockitoBean AppsScriptClient.Transport transport;
 
     ResponseEntity<String> post(byte[] envelope) {
+        return postPath("/internal/events", envelope);
+    }
+
+    ResponseEntity<String> postPath(String path, byte[] body) {
         try {
             var request = java.net.http.HttpRequest.newBuilder(
-                    java.net.URI.create("http://127.0.0.1:" + port + "/internal/events"))
+                    java.net.URI.create("http://127.0.0.1:" + port + path))
                     .header("Content-Type", "application/json")
-                    .POST(java.net.http.HttpRequest.BodyPublishers.ofByteArray(envelope)).build();
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofByteArray(body)).build();
             var response = java.net.http.HttpClient.newHttpClient().send(request,
                     java.net.http.HttpResponse.BodyHandlers.ofString());
-            return ResponseEntity.status(response.statusCode()).body(response.body());
+            var headers = new org.springframework.http.HttpHeaders();
+            response.headers().map().forEach((name, values) ->
+                    headers.put(name, new java.util.ArrayList<>(values)));
+            return ResponseEntity.status(response.statusCode()).headers(headers).body(response.body());
         } catch (Exception failure) {
             throw new AssertionError(failure);
         }
@@ -99,6 +106,17 @@ class EventsIntegrationTest {
     void boundsIngressBody() {
         clearInvocations(transport);
         assertEquals(413, post(new byte[EnvelopeCodec.MAX_ENVELOPE + 1]).getStatusCode().value());
+        verifyNoInteractions(transport);
+    }
+
+    @Test
+    void interoperabilityEndpointsAreDisabledWithoutExplicitConfiguration() throws Exception {
+        clearInvocations(transport);
+        ResponseEntity<String> response = postPath(
+                "/internal/interoperability/fhir/normalize", "{}".getBytes(StandardCharsets.UTF_8));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
+        assertEquals("INTEROPERABILITY_DISABLED", mapper.readTree(response.getBody()).path("error").textValue());
+        assertEquals("no-store", response.getHeaders().getFirst("Cache-Control"));
         verifyNoInteractions(transport);
     }
 }

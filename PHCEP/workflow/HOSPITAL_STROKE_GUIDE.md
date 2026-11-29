@@ -73,6 +73,11 @@ node --test PHCEP\tests\stroke-core.test.cjs
    參考 [臺灣核心實作指引 TW Core](https://twcore.mohw.gov.tw/ig/twcore/index.html)
    與院方適用的版本和介面協議；FHIR 不自動解決身分、權限或臨床驗證。
    寫回 HIS、下醫囑或 PACS 動作必須另行設計、驗證並核准。
+   PHCEP Spring 的 TW Core FHIR／HL7 v2 normalizer 是預設關閉的內部
+   minimum-data 邊界；它不是 FHIR Server、MLLP listener、身分比對服務、
+   TW Core 完整驗證器或臨床接受服務。正式使用前仍需院方整合引擎、
+   官方 profile package 驗證、SSO／RBAC、持久稽核與個資核准；詳見
+   [`../spring-boot/INTEROPERABILITY.md`](../spring-boot/INTEROPERABILITY.md)。
 9. **分階段上線。** 完成臨床、資訊、資安、個資及必要法規審查後，由院方
    決定是否進行受控試辦，明訂負責人、使用者訓練、監測、事件處理、回退及
    定期檢討。未核准前與故障時使用現行正式流程，不把原型當成服務。

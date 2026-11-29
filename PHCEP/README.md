@@ -72,6 +72,12 @@ and the official Jackson 2 compatibility module; it is not pinned to the older
 The Maven BOM overrides patch both Jackson 2 and 3 after advisory checks flagged
 the initially managed versions.
 
+The Spring service also contains a separate, disabled-by-default internal
+TW Core FHIR R4.0.1 / HL7 v2 normalization boundary. It is documented in
+[spring-boot/INTEROPERABILITY.md](spring-boot/INTEROPERABILITY.md) and must not
+be exposed through GitHub Pages, the public Render gateway, LINE, or Apps
+Script. It is not a full FHIR server or permission to receive real clinical data.
+
 For optional clasp use, copy `PHCEP/apps-script/.clasp.json.example` to
 `PHCEP/apps-script/.clasp.json`, replace the placeholder with your **script** ID,
 and authenticate locally with your authorized Google OAuth account. From that

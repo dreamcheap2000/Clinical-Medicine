@@ -128,7 +128,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | PHCEP Sheets, Forms, Drive and LINE processing | `apps-script/` | Operational | Canonical PHCEP spreadsheet and durable Apps Script ledgers |
 | Render LINE gateway | `gateway/` | Operational boundary | Verifies LINE; no independent clinical store |
-| Spring Boot bridge | `spring-boot/` | Implemented optional adapter | Still forwards unchanged events to canonical Apps Script; no separate Sheet writer |
+| Spring Boot bridge | `spring-boot/` | Implemented optional adapter | Forwards unchanged LINE events and, when separately enabled, validates/pseudonymizes TW Core FHIR and HL7 v2 into an internal subset; no Sheet or public PHI writer |
 | NHI patient routes on Render | `gateway/patient-api.cjs` | Pilot | Bound NHI Apps Script is the locked writer |
 | Direct NHI Google Sheets adapter | `gateway/patient-api.cjs` | Legacy read-only compatibility | Pending reads only; refuses completion/extraction writes |
 | Workstation-local bridge | `local-patient/` | Synthetic pilot | Loopback to the same bound NHI receiver |
@@ -394,10 +394,21 @@ privacy, and providers' data-processing terms.
 | `LINE_CHANNEL_SECRET` | Secret | Separation check only; Spring does not replace LINE public HMAC validation |
 | `GATEWAY_SIGNING_SECRET` | Secret | Authenticates the exact signed envelope from Render |
 | `PHCEP_APPS_SCRIPT_URL` | Endpoint | Canonical Apps Script deployment used for one downstream POST attempt |
+| `PHCEP_INTEROPERABILITY_ENABLED` | Safety flag | Exactly `true` or `false`; default false |
+| `PHCEP_INTEROPERABILITY_SIGNING_SECRET` | Secret | At least 32 random characters; authenticates internal FHIR/HL7 normalization envelopes |
+| `PHCEP_INTEROPERABILITY_PSEUDONYM_SECRET` | Secret | Separate 32-byte HMAC key for patient/encounter/message pseudonyms |
+| `PHCEP_INTEROPERABILITY_ALLOWED_SOURCES` | Allowlist | Comma-separated exact HIS/PACS/integration-engine source IDs; no wildcard |
+| `PHCEP_INTEROPERABILITY_TW_CORE_VERSION` | Version pin | Must be `1.0.0` for this adapter release |
 
 Spring reads secrets only from its deployment environment/secret manager. Do not
 pass credentials as command-line Java properties, application arguments, or
 repository configuration files.
+
+The interoperability endpoints are an internal normalization boundary, not a
+FHIR server. See [Spring Boot interoperability guide](spring-boot/INTEROPERABILITY.md)
+for supported TW Core 1.0.0 / FHIR R4.0.1 profiles, HL7 ADT/ORU support, MLLP
+handoff, full-validator and durable-audit requirements, minimum-data behavior,
+and production network controls.
 
 ### 6.10 Browser-held credentials
 
@@ -516,6 +527,27 @@ The code exists, but it is not proof that Spring is deployed or active.
 Future Java work must preserve the same signed contract and Apps Script ledger.
 Moving durable clinical storage out of Apps Script is a new architecture and
 requires a separate migration, recovery, privacy, and approval plan.
+
+### 7.6.1 TW Core FHIR / HL7 normalization rollout
+
+- [ ] Keep `PHCEP_INTEROPERABILITY_ENABLED=false` during ordinary LINE service use.
+- [ ] Deploy on a private internal network; never expose the interop endpoints on
+      GitHub Pages, the public Render gateway, LINE or a public Apps Script URL.
+- [ ] Use distinct interoperability signing and pseudonym keys, exact source
+      allowlist, private TLS/mTLS and an approved integration engine.
+- [ ] Run the official TW Core package validator in addition to PHCEP's
+      profile/minimum-data normalizer.
+- [ ] Terminate HL7 MLLP at the approved integration engine; generate ACK/NAK and
+      durable queue there, not in this HTTP adapter.
+- [ ] Connect a durable, append-only audit sink. The built-in safe log is not a
+      substitute for hospital retention or incident response.
+- [ ] Verify synthetic patient/encounter identity matching, wrong-source, stale,
+      duplicate, embedded-data, external-reference and tamper cases.
+- [ ] Keep names, free-text reports and images out of the normalized PHCEP
+      response. Store DICOM/PDF data only in authorized HIS/PACS systems.
+- [ ] Connect the normalized response to a separate authorized EVT clinical
+      service only after RBAC, transaction, idempotency, consent/purpose-of-use,
+      retention, downtime and rollback approval.
 
 ### 7.7 NHI Clinic Cloud release
 
@@ -761,6 +793,7 @@ npm run build --prefix PHCEP\nhi-cloud
 - [HaH setup](nhi-sheet-script/HaH-README.md)
 - [Screenshot Drop guide](screenshot-drop/README.md)
 - [Spring Boot adapter](spring-boot/README.adoc)
+- [TW Core FHIR / HL7 v2 interoperability](spring-boot/INTEROPERABILITY.md)
 - [Workflow and deployment notes](workflow/README.md)
 - [Monitoring notes](workflow/MONITORING.md)
 - [Property backup guide](workflow/PROPERTY-BACKUP.md)

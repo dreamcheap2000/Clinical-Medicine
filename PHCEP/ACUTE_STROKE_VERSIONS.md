@@ -66,11 +66,18 @@ hospital workflow has been clinically approved or deployed.
   coordination states, tool classes, angio-readiness template and staged
   hospital deployment plan. These assets are planning-only; no branch, room,
   contact, on-call status or patient workflow is claimed as verified.
+- The Spring module has a disabled-by-default internal TW Core 1.0.0 / FHIR
+  R4.0.1 and HL7 v2 ADT/ORU normalizer. It requires signed source allowlists,
+  separate pseudonym keys, exact profile checks and minimum-data output. It is
+  not a public FHIR server, full IG validator, MLLP listener, identity matcher or
+  clinical store.
 
 ## Planned Stage 2 — approved read-only integration
 
 - Hospital authorization, privacy, clinical-governance and security sign-off.
 - TW Core FHIR R4 patient/encounter context using SMART on FHIR or approved SSO.
+- Official TW Core package validation, hospital identity matching and durable
+  audit controls around the PHCEP normalization boundary.
 - Read-only HIS observations, medication history, labs and encounter data.
 - Read-only PACS report and secure `ImagingStudy` references.
 - Branch/hub configuration and role-based access control.
