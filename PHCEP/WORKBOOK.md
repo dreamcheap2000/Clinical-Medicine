@@ -765,6 +765,8 @@ npm run build --prefix PHCEP\nhi-cloud
 - [Monitoring notes](workflow/MONITORING.md)
 - [Property backup guide](workflow/PROPERTY-BACKUP.md)
 - [Stroke synthetic prototype](stroke-sheet/README.md)
+- [EVT cross-branch network workbook](workflow/EVT_NETWORK_WORKBOOK.md)
+- [EVT staff capability planning page](Flowchart/evt-network.html)
 - [Report Assist implementation guide](../Report/report-assist/IMPLEMENTATION_GUIDE.md)
 - [Vision Lab handoff](../Report/vision-lab/HOSPITAL_SERVER_HANDOFF.md)
 

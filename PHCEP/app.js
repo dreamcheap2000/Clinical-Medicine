@@ -122,7 +122,8 @@ function workflowOnTabShow() {
 }
 
 function workflowSetPage(nextIndex) {
-  workflowPageIndex = Math.max(0, Math.min(1, Number(nextIndex) || 0));
+  var pages = Array.from(document.querySelectorAll('#tab-workflow .workflow-page'));
+  workflowPageIndex = Math.max(0, Math.min(Math.max(0, pages.length - 1), Number(nextIndex) || 0));
   workflowRenderPage();
 }
 

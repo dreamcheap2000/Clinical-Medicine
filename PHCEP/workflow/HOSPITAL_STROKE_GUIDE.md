@@ -1,5 +1,10 @@
 # 院方管理的中風協作：實施與核准指南
 
+針對臺北市立聯合醫院跨院區 EVT 的建議角色、分工、服務能力、血管攝影與
+器材盤點、狀態流程及導入 gates，請另讀
+[EVT Network Workbook](./EVT_NETWORK_WORKBOOK.md)。Workbook 明定 principal EVT
+physician 仍須院方正式任命，且真實個案不可使用目前公開的 PHCEP／Sheet。
+
 ## 目前能做什麼
 
 目前只有離線、**合成資料**的協作規則模型

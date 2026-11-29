@@ -60,6 +60,12 @@ hospital workflow has been clinically approved or deployed.
   integration; simulated retries do not establish production idempotency.
 - The [hospital implementation guide](workflow/HOSPITAL_STROKE_GUIDE.md)
   identifies approval gates and work required before any real-patient use.
+- The [EVT Network Workbook](workflow/EVT_NETWORK_WORKBOOK.md) and public
+  [EVT network planning page](Flowchart/evt-network.html) add a proposed
+  principal EVT physician role, user-facing capability summary, cross-branch
+  coordination states, tool classes, angio-readiness template and staged
+  hospital deployment plan. These assets are planning-only; no branch, room,
+  contact, on-call status or patient workflow is claimed as verified.
 
 ## Planned Stage 2 — approved read-only integration
 
