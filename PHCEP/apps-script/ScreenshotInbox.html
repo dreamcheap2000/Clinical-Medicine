@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <base target="_blank">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; }
+    body { font: 14px system-ui, sans-serif; color: #202124; margin: 16px auto; padding: 0 16px; max-width: 1440px; background: #fafbfc; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    p { margin: 8px 0; }
+    button, input, select { font: inherit; padding: 8px; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .6; }
+    input[type=text] { min-width: 180px; }
+    #dropZone { border: 1px dashed #9aa0a6; border-radius: 12px; padding: 12px; margin: 12px 0; background: white; }
+    #dropZone:focus, #dropZone.dragging { outline: 3px solid #1a73e8; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+    .hint { color: #5f6368; font-size: 13px; }
+    #status { white-space: pre-wrap; min-height: 24px; }
+    #status.error { color: #b3261e; }
+    #items { list-style: none; padding: 0; }
+    .item { display: flex; gap: 12px; align-items: center; border-top: 1px solid #dadce0; padding: 12px 0; }
+    .item img, #aiOutputImage { width: 88px; height: 64px; object-fit: contain; background: #f1f3f4; border-radius: 6px; }
+    .details { flex: 1; min-width: 0; }
+    .details input[type=text] { width: 100%; }
+    .result { overflow-wrap: anywhere; }
+    a { color: #174ea6; }
+    #aiMessages { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 400px; overflow-y: auto; }
+    #aiMessages article { border-top: 1px solid #dadce0; padding: 12px 0; }
+    textarea { width: 100%; font: inherit; padding: 8px; }
+    fieldset { border: 1px solid #dadce0; border-radius: 10px; padding: 12px; margin: 12px 0; background: white; }
+    button { border: 1px solid #dadce0; border-radius: 8px; background: white; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+    #save, #aiSend { background: #174ea6; color: white; }
+    .source-text { max-height: 140px; min-height: 64px; }
+    nav { display: flex; gap: 8px; margin: 12px 0; }
+    [role=tab][aria-selected=true] { background: #e8f0fe; border-color: #1a73e8; }
+    #aiOutput { border: 1px solid #dadce0; border-radius: 8px; padding: 10px; }
+    #aiOutputText { white-space: pre-wrap; max-height: 160px; overflow: auto; }
+    #driveResults { list-style: none; padding: 0; max-height: 240px; overflow: auto; }
+    #driveResults li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eee; }
+    #aiMessages { max-height: 200px; }
+    #previewDialog { max-width: 90vw; border: 1px solid #dadce0; border-radius: 10px; }
+    #previewImage { max-width: 80vw; max-height: 75vh; object-fit: contain; }
+    #canvasViewport { overflow: auto; height: 65vh; min-height: 360px; border: 1px solid #dadce0; background: #edf0f5; touch-action: none; }
+    #canvasViewport:focus { outline: 2px solid #8ab4f8; }
+    #canvasSizer { position: relative; }
+    #canvasBoard { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: white; background-image: radial-gradient(#e1e5eb 1px, transparent 1px); background-size: 24px 24px; }
+    #canvasBoard[data-tool="crop"] .canvas-node[data-kind="image"] { cursor: crosshair; }
+    #canvasInk { position: absolute; inset: 0; z-index: 5000; touch-action: none; }
+    .canvas-bar { gap: 4px; }
+    .canvas-bar button { padding: 3px 7px; min-width: 28px; }
+    .canvas-bar input[type="number"] { width: 52px; }
+    .canvas-bar input[type="color"] { width: 30px; padding: 0; }
+    #linkURL { width: 150px; }
+    .canvas-node { position: absolute; box-sizing: border-box; cursor: move; touch-action: none; user-select: none; }
+    .canvas-node[data-kind="text"] { border: 1px solid #dadce0; background: white; }
+    .canvas-node.selected { outline: 2px solid #1a73e8; outline-offset: 1px; }
+    .canvas-node.editing { cursor: text; user-select: text; }
+    .canvas-node:not(.editing) .editable { pointer-events: none; }
+    .canvas-node:not(.editing) .rich-editor [data-list="check"], .canvas-node:not(.editing) .rich-editor a { pointer-events: auto; }
+    .crop-view { position: absolute; inset: 0; overflow: hidden; }
+    .crop-view img { position: absolute; max-width: none; pointer-events: none; }
+    .canvas-node textarea { width: 100%; height: 100%; box-sizing: border-box; resize: none; border: 0; font-size: 18px; line-height: 25px; padding: 8px; background: transparent; }
+    .rich-editor { width: 100%; min-height: 100%; box-sizing: border-box; padding: 8px; font: 16px sans-serif; line-height: 1.35; color: #202124; outline: none; overflow-wrap: anywhere; white-space: pre-wrap; counter-reset: num; }
+    .rich-editor > div { position: relative; }
+    .rich-editor > div[data-list]:not([data-list=""]) { padding-left: 26px; }
+    .rich-editor > div:not([data-list="number"]) { counter-reset: num; }
+    .rich-editor > div[data-list="number"] { counter-increment: num; }
+    .rich-editor > div[data-list="bullet"]::before { content: "•"; position: absolute; left: 4px; }
+    .rich-editor > div[data-list="number"]::before { content: counter(num) "."; position: absolute; left: 0; }
+    .rich-editor > div[data-list="check"]::before { content: "☐"; position: absolute; left: 2px; cursor: pointer; }
+    .rich-editor > div[data-list="check"][data-checked="true"]::before { content: "☑"; }
+    .rich-editor a { color: #1a0dab; text-decoration: underline; }
+    .shape-canvas { position: absolute; pointer-events: none; }
+    .canvas-node table { border-collapse: collapse; width: 100%; table-layout: fixed; background: white; }
+    .canvas-node td, .canvas-node th { border: 1px solid #9aa0a6; padding: 6px; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.35; }
+    .canvas-node th { background: #f1f3f4; }
+    .canvas-resize { position: absolute; width: 12px; height: 12px; background: white; border: 2px solid #1a73e8; border-radius: 50%; box-sizing: border-box; display: none; z-index: 2; touch-action: none; }
+    .canvas-node.selected .canvas-resize { display: block; }
+    .canvas-resize[data-corner="nw"] { left: -7px; top: -7px; cursor: nwse-resize; }
+    .canvas-resize[data-corner="ne"] { right: -7px; top: -7px; cursor: nesw-resize; }
+    .canvas-resize[data-corner="sw"] { left: -7px; bottom: -7px; cursor: nesw-resize; }
+    .canvas-resize[data-corner="se"] { right: -7px; bottom: -7px; cursor: nwse-resize; }
+    .canvas-marquee { position: absolute; border: 1px dashed #1a73e8; background: rgba(26, 115, 232, .08); z-index: 6000; pointer-events: none; }
+    .canvas-results { list-style: none; padding: 0; margin: 4px 0; max-height: 220px; overflow: auto; }
+    .canvas-results li { display: flex; gap: 8px; align-items: center; padding: 2px 0; border-bottom: 1px solid #f1f3f4; }
+    .canvas-meta { color: #5f6368; font-size: 12px; flex: 1; }
+    .markdown { white-space: normal !important; line-height: 1.65; overflow-wrap: anywhere; }
+    .markdown p { white-space: pre-line; }
+    .markdown h1, .markdown h2, .markdown h3 { margin: 12px 0 6px; }
+    .markdown pre { white-space: pre; overflow: auto; padding: 12px; background: #f1f3f4; border-radius: 8px; }
+    .markdown code { background: #f1f3f4; padding: 1px 4px; }
+    .markdown table { border-collapse: collapse; display: block; max-width: 100%; overflow: auto; }
+    .markdown th, .markdown td { padding: 6px 10px; border: 1px solid #dadce0; }
+    .markdown blockquote { border-left: 3px solid #9aa0a6; padding-left: 12px; margin-left: 0; }
+    #aiOutputText { max-height: 420px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>LINE 工作區</h1>
+  <nav role="tablist" aria-label="工作區分頁">
+    <button id="tabWork" type="button" role="tab" aria-selected="true" aria-controls="workPanel">編輯</button>
+    <button id="tabMemory" type="button" role="tab" aria-selected="false" aria-controls="memoryPanel" tabindex="-1">記憶</button>
+    <button id="tabHelp" type="button" role="tab" aria-selected="false" aria-controls="helpPanel" tabindex="-1">說明</button>
+  </nav>
+  <section id="workPanel" role="tabpanel" aria-labelledby="tabWork">
+  <div id="dropZone" tabindex="0" role="region" aria-label="貼上或拖入截圖">
+    <strong>Ctrl+V</strong> 貼上圖片／文字
+    <div class="row">
+      <label for="files">圖片</label>
+      <input id="files" type="file" accept="image/png,image/jpeg" multiple disabled>
+      <button id="driveOpen" type="button" hidden>從 Drive 選取</button>
+      <button id="addText" type="button" hidden>新增文字</button>
+    </div>
+    <div id="urlRow" class="row" hidden><label for="sourceURL">共享網址</label>
+      <input id="sourceURL" type="text" maxlength="2000" placeholder="Drive／公開網頁網址">
+      <button id="urlImport" type="button">讀取為素材</button></div>
+    <p id="urlStatus" role="status"></p>
+  </div>
+  <fieldset id="drivePanel" hidden>
+    <legend>搜尋圖片／文字檔（LINE 及所有子資料夾）</legend>
+    <div class="row"><label for="driveQuery">搜尋</label><input id="driveQuery" type="text" maxlength="200">
+      <button id="driveSearch" type="button">搜尋</button><button id="driveRefresh" type="button">重新整理 Drive</button><button id="driveClose" type="button">收起</button></div>
+    <p class="hint">以檔名或資料夾名稱搜尋，多個關鍵字用空格分隔；不搜尋圖片內文字。Drive 外部改名後請重新整理。</p>
+    <p id="driveStatus" role="status"></p><ul id="driveResults"></ul>
+    <button id="driveMore" type="button" hidden>更多</button>
+  </fieldset>
+  <fieldset id="destination" disabled>
+    <legend>批次儲存位置</legend>
+    <div class="row">
+      <label for="mode">方式</label>
+      <select id="mode">
+        <option value="separate">分開存至 LINE</option>
+        <option value="group">存至群組子資料夾</option>
+      </select>
+      <label for="group" id="groupLabel" hidden>群組</label>
+      <select id="group" hidden></select>
+      <a id="folderLink" rel="noopener noreferrer">開啟 LINE 資料夾</a>
+      <button id="applyFolder" type="button">套用至勾選另存素材</button>
+    </div>
+    <div id="newGroupRow" class="row" hidden>
+      <label for="newGroup">建立新群組</label>
+      <input id="newGroup" type="text" maxlength="160" placeholder="例如：衛教圖解">
+      <button id="createGroup" type="button">建立並選取</button>
+    </div>
+  </fieldset>
+  <section id="canvasPanel" hidden aria-label="可編輯畫布">
+    <div class="row canvas-bar" aria-label="插入與筆跡">
+      <select id="canvasTool" title="工具" aria-label="畫布工具"><option value="move">選取／移動</option><option value="pen">畫筆</option><option value="erase">橡皮擦</option></select>
+      <input id="inkColor" type="color" value="#174ea6" title="筆／框線顏色" aria-label="筆／框線顏色">
+      <input id="inkWidth" type="number" min="1" max="40" value="4" title="筆／框線寬" aria-label="筆／框線寬">
+      <input id="fillColor" type="color" value="#e8f0fe" title="填滿顏色" aria-label="填滿顏色">
+      <label title="不填滿"><input id="fillNone" type="checkbox" checked>無填滿</label>
+      <button id="canvasAddText" type="button" title="新增文字方塊">文字</button>
+      <button id="canvasAddNote" type="button" title="新增便利貼">便利貼</button>
+      <button id="canvasAddCheck" type="button" title="新增待辦清單">待辦</button>
+      <button id="canvasAddTable" type="button" title="新增 3×3 表格">表格</button>
+      <select id="canvasShape" title="圖形" aria-label="圖形"><option value="rect">矩形</option><option value="round">圓角</option><option value="ellipse">橢圓</option><option value="line">線</option><option value="arrow">箭頭</option></select>
+      <button id="canvasAddShape" type="button" title="插入圖形">＋圖形</button>
+      <button id="canvasUndo" type="button" title="撤銷 Ctrl+Z">↶</button><button id="canvasRedo" type="button" title="重做 Ctrl+Y">↷</button>
+    </div>
+    <div class="row canvas-bar" aria-label="文字格式">
+      <select id="canvasFont" title="字型" aria-label="字型"><option value="sans-serif">無襯線</option><option value="serif">襯線</option><option value="monospace">等寬</option><option value="Microsoft JhengHei">微軟正黑體</option><option value="PMingLiU">新細明體</option><option value="DFKai-SB">標楷體</option><option value="Noto Sans TC">Noto Sans TC</option><option value="Noto Serif TC">Noto Serif TC</option><option value="Arial">Arial</option><option value="Times New Roman">Times New Roman</option><option value="Courier New">Courier New</option><option value="Georgia">Georgia</option><option value="Verdana">Verdana</option><option value="Comic Sans MS">Comic Sans MS</option></select>
+      <input id="canvasSize" type="number" min="8" max="96" value="16" title="字級" aria-label="字級">
+      <input id="textColor" type="color" value="#202124" title="文字顏色" aria-label="文字顏色">
+      <input id="highlightColor" type="color" value="#fff475" title="螢光標記" aria-label="螢光標記">
+      <button id="canvasBold" type="button" title="粗體"><b>B</b></button><button id="canvasItalic" type="button" title="斜體"><i>I</i></button>
+      <button id="canvasUnderline" type="button" title="底線"><u>U</u></button><button id="canvasStrike" type="button" title="刪除線"><s>S</s></button>
+      <select id="canvasAlign" title="對齊" aria-label="對齊"><option value="left">靠左</option><option value="center">置中</option><option value="right">靠右</option><option value="justify">左右對齊</option></select>
+      <button id="canvasBullet" type="button" title="項目符號">•</button><button id="canvasNumber" type="button" title="編號">1.</button><button id="canvasCheck" type="button" title="核取清單">☑</button>
+      <input id="linkURL" type="url" maxlength="2000" placeholder="https://" title="超連結網址" aria-label="超連結網址">
+      <button id="canvasLink" type="button" title="選取文字方塊或反白文字，輸入網址後套用">套用超連結</button><button id="canvasUnlink" type="button" title="移除連結">取消連結</button>
+      <button id="canvasClear" type="button" title="清除格式">清格式</button>
+    </div>
+    <div class="row canvas-bar" aria-label="排列與檢視">
+      <button id="canvasFront" type="button" title="移到最上層">⤒</button><button id="canvasForward" type="button" title="上移一層">↑</button>
+      <button id="canvasBackward" type="button" title="下移一層">↓</button><button id="canvasBack" type="button" title="移到最下層">⤓</button>
+      <button id="canvasDuplicate" type="button" title="複製 Ctrl+D">複製</button><button id="canvasDelete" type="button" title="刪除 Delete">刪除</button>
+      <button id="canvasCrop" type="button" title="裁切圖片（拖曳框選）" aria-pressed="false">裁切</button><button id="canvasCropReset" type="button" title="重設裁切">重設裁切</button>
+      <button id="canvasFlip" type="button" title="線條／箭頭換方向">換向</button>
+      <button id="tableAddRow" type="button" title="在選取列下方插入">下方新增一列</button><button id="tableDelRow" type="button" title="刪除選取列，可復原">刪除此列</button>
+      <button id="tableAddCol" type="button" title="在選取欄右方插入">右方新增一欄</button><button id="tableDelCol" type="button" title="刪除選取欄，可復原">刪除此欄</button>
+      <button id="inkMaterial" type="button" title="選取物件（未選取則筆跡）轉為 PNG 素材">→ PNG 素材</button>
+      <button id="canvasZoomOut" type="button" title="縮小">−</button><span id="canvasZoomLabel">100%</span><button id="canvasZoomIn" type="button" title="放大">＋</button>
+      <button id="canvasZoomFit" type="button" title="全部顯示">符合</button><button id="canvasZoom100" type="button" title="100%">1:1</button>
+    </div>
+    <div id="canvasViewport" tabindex="0" aria-label="可編輯畫布：拖曳物件任意處移動、四角縮放、按兩下編輯；拖到邊緣會自動擴大">
+      <div id="canvasSizer"><div id="canvasBoard"><canvas id="canvasInk" aria-label="手繪筆跡"></canvas></div></div>
+    </div>
+    <div class="row">
+      <input id="canvasName" type="text" maxlength="140" value="Canvas" title="畫布名稱" aria-label="畫布名稱">
+      <button id="canvasSave" type="button" title="另存 JSON（可編輯）＋PNG 到 LINE / Canvas">另存到 LINE / Canvas</button>
+      <button id="canvasDownload" type="button" title="下載可編輯 JSON（可在 Colab 開啟）">下載</button>
+      <a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">Colab</a>
+      <label title="開啟本機 .phcep-canvas.json">本機開啟<input id="canvasFile" type="file" accept=".json,application/json"></label>
+    </div>
+    <p id="tableHelp" class="hint"></p>
+    <p class="hint">超連結：選取文字方塊（或按兩下後反白部分文字）→ 輸入 https:// 網址 →「套用超連結」。Ctrl＋點擊開啟連結。</p>
+    <div class="row canvas-picker" aria-label="開啟 Drive 畫布">
+      <input id="canvasSearch" type="search" maxlength="200" placeholder="僅搜尋可編輯畫布 JSON；圖片請用「選取 Drive 素材」" aria-label="搜尋畫布">
+      <select id="canvasFolderFilter" title="資料夾" aria-label="資料夾篩選"><option value="">全部資料夾</option></select>
+      <button id="canvasFind" type="button">搜尋</button>
+      <a id="canvasFolderLink" href="https://drive.google.com/" target="_blank" rel="noopener noreferrer" title="在 Drive 開啟 LINE / Canvas 資料夾">開啟資料夾</a>
+    </div>
+    <ul id="canvasResults" class="canvas-results" aria-label="畫布清單"></ul>
+    <button id="canvasMore" type="button" hidden>載入更多</button>
+    <details><summary>以 ID／網址開啟</summary><div class="row"><input id="canvasOpen" type="text" maxlength="2000" aria-label="Drive 畫布 ID／網址" placeholder="畫布 JSON 的 ID 或網址">
+      <button id="canvasLoad" type="button">開啟</button></div></details>
+    <p id="canvasStatus" role="status" aria-live="polite"></p>
+  </section>
+  <details id="materialsDetails" open><summary>素材名稱與另存勾選（展開／收起）</summary>
+  <p class="hint">在各素材下方填寫檔名，勾選「另存」後儲存。畫布物件的選取框不代表另存勾選；整張畫布請用「另存到 LINE / Canvas」。</p>
+  <ul id="items" aria-label="素材區"></ul></details>
+  <div id="restoredSources" class="row" aria-label="舊對話圖片來源"></div>
+  <div class="row"><button id="allAI" type="button">全選／取消 AI</button>
+    <button id="allCopy" type="button">全選／取消複製</button>
+    <button id="allSave" type="button">全選／取消另存</button></div>
+  <div class="row">
+    <button id="save" type="button" disabled>確認另存勾選素材 (Ctrl+Enter)</button>
+    <button id="copySelected" type="button" disabled>複製勾選素材</button>
+    <span id="count"></span>
+  </div>
+  <p id="status" role="status" aria-live="polite">正在載入 LINE 資料夾…</p>
+  <fieldset id="aiPanel" hidden>
+    <legend>AI 修改</legend>
+    <div class="row">
+      <label for="aiTask">模式</label><select id="aiTask"><option value="text">辨識／改寫文字</option><option value="image">實際改圖 · CGU 美元額度</option></select>
+      <label for="aiModel">模型</label><select id="aiModel"></select>
+      <label><input id="includeHistory" type="checkbox" checked>帶入最近對話</label>
+    </div>
+    <p class="hint">僅限非機密／去識別內容。送至所選服務；改圖可能計費，結果須人工核對。</p>
+    <label for="aiPrompt">修改指令</label>
+    <textarea id="aiPrompt" rows="2" maxlength="4000" placeholder="例如：辨識並改寫成簡潔繁中；或：保留文字，把背景改白色。"></textarea>
+    <div class="row">
+      <button id="aiSend" type="button" disabled>送出 (Enter)</button>
+      <button id="aiReset" type="button">開始新對話</button>
+      <button id="aiCopy" type="button" disabled>複製最後答案</button>
+    </div>
+    <p id="aiStatus" role="status" aria-live="polite"></p>
+    <div id="aiBillingActions" class="row" hidden>
+      <a href="https://aistudio.google.com/usage" rel="noopener noreferrer">Google 帳務／用量</a>
+      <button id="aiUseCampus" type="button">改用 CGU 校內（不會自動送出）</button>
+    </div>
+    <div id="aiOutput" hidden><img id="aiOutputImage" alt="AI 圖片草稿" hidden><div id="aiOutputText"></div>
+      <button id="aiApply" type="button">採用為草稿</button></div>
+    <details><summary>本次對話</summary><div id="aiMessages" role="log" aria-live="polite" aria-label="AI 對話"></div></details>
+  </fieldset>
+  </section>
+  <section id="memoryPanel" role="tabpanel" aria-labelledby="tabMemory" hidden>
+    <h2>記憶／人工修訂</h2>
+    <p id="aiConfig" class="hint"></p>
+    <div class="row">
+      <button id="aiMemoryCreate" type="button">檢查記憶（可選）</button>
+      <a id="aiMemoryLink" hidden rel="noopener noreferrer">開啟私有記憶 Sheet</a>
+    </div>
+    <div class="row">
+      <label for="aiMemoryQuery">搜尋記憶</label><input id="aiMemoryQuery" type="text" maxlength="200">
+      <button id="aiMemorySearch" type="button">搜尋／最近紀錄</button>
+    </div>
+    <ul id="aiMemoryResults"></ul>
+    <fieldset id="aiReview" hidden>
+      <legend>修訂選取的回答</legend>
+      <p id="aiReviewOriginal"></p>
+      <label for="aiRevised">人工修訂版</label><textarea id="aiRevised" rows="5" maxlength="12000"></textarea>
+      <label for="aiReviewNotes">修訂理由</label><textarea id="aiReviewNotes" rows="2" maxlength="4000"></textarea>
+      <label for="aiReviewState">審核狀態</label>
+      <select id="aiReviewState"><option value="Pending review">待審核</option><option value="Approved">核准修訂版</option><option value="Rejected">拒絕</option></select>
+      <button id="aiReviewSave" type="button">儲存修訂／審核</button>
+    </fieldset>
+    </section>
+    <section id="helpPanel" role="tabpanel" aria-labelledby="tabHelp" hidden>
+      <h2>說明</h2>
+      <p>Ctrl+V 貼上圖片或文字 → 選 AI 模式／輸入指令 → 採用草稿 → 確認另存。也可不經 AI 直接儲存。</p>
+      <p>圖片、文字、網址內容都在同一素材區。每張獨立勾選「AI／複製／另存」，每次提問前可重新選擇。圖片點縮圖放大。最多 20 張素材，圖片每張 5 MB、共 25 MB；一次問答最多 3 張圖片，文字合計 12000 字。實際改圖一次 1 張，依當次指令與選圖修改，不帶入舊對話。</p>
+      <p>在文字輸入欄貼上會保留正常貼上行為；在工作區空白處貼上文字會建立文字草稿。Enter 送出 AI，Shift+Enter 換行；中文選字不送出。</p>
+      <p>Drive 選單列出 LINE 與其子資料夾；貼共享網址可讀其他你有權讀取的 Drive PNG／JPEG、Google 文件、Google 繪圖及 TXT。Google 文件匯出純文字（不保留格式），Google 繪圖匯出 PNG（非可編輯繪圖）。</p>
+      <p>公開網站匯入僅支援 OpenEvidence、Google 開發文件、PubMed／PMC、CDC、WHO、NICE 等已核准主機。未知網站、登入、JavaScript、防爬或重新導向頁會提示自行開啟後貼上內容；不會傳送你的 cookies／網站帳密或繞過存取限制。NotebookLM 請貼上獲授權的內容或匯出的 Drive 文件。貼網址不會自動抓取，必須按「讀取為素材」。</p>
+      <p>各卡片可選不同 LINE 子資料夾／文字格式；批次套用資料夾至勾選另存項目，或在選定資料夾內建立群組。群組儲存是放入同一資料夾，不合併 PDF。一律另存新檔，原檔和權限不變。新檔可能繼承 LINE 的公開權限；關閉前請另存草稿。</p>
+      <h3>模型</h3><p id="aiModelHint" class="hint"></p>
+      <button id="aiModelsRefresh" type="button">核對帳號可用模型</button>
+      <p>校內 Gemma：OCR／摘要；Google Flash：速度與品質兼顧；Google Pro／Argon：複雜推理。文字模型須取消選圖。CGU→OpenAI 問答及實際改圖另扣美元額度，Google 使用獨立計費／配額。</p>
+      <p>實際改圖使用 /images/edits，輸出一張低品質 1024×1024 PNG；可能改變比例或誤改文字，請核對。圖片網址回應不會自動下載；不會自動重試或切換模型。</p>
+      <p>Codex-only、語音、Realtime、向量模型不適用本問答介面。圖片模型只在「實際改圖」模式使用。</p>
+      <h3>記憶與隱私</h3>
+      <p>只傳送去識別、非機密內容。每次請求先寫入私有記憶 Sheet；文字草稿、指令、答案與人工修訂保留。未儲存的圖片只記錄結果指紋，不在 Drive 偷存像素，重新開啟記憶時需再選圖。</p>
+      <p>只有手動開啟才帶入舊對話；核准修訂不會訓練、發布或發送 LINE。AI 可能誤讀或產生錯誤，臨床內容須專業核對。</p>
+      <p>沒有固定對話輪數限制。每次最多帶入最近 36000 字／100 則完整成對訊息，較舊對話留在私有記憶但不傳送，畫面會提示。重新選素材不會重送未勾選的原文，但舊回答可能提到舊素材；取消「帶入最近對話」即可只用當次素材。這是上下文大小保護，不代表模型可無限記憶。</p>
+      <p>畫布大小跟著內容自動縮放；把物件拖到任何邊緣會自動擴大（上限 6000 px），Ctrl＋滾輪或觸控雙指可縮放檢視。按物件任意處拖曳移動，四角縮放（圖片維持比例，Shift 解除），雙指捏合可縮放選取物件；Shift／Ctrl 點擊或框選可多選。按兩下編輯文字／表格，Esc 離開。工具列可加文字方塊、便利貼、待辦清單、表格、圖形，設定字型、字級、顏色、螢光、粗斜底刪、對齊、清單及 http(s) 超連結（Ctrl＋點擊開啟），並可排列圖層、複製、刪除、裁切圖片。撤銷／重做保留最近 30 次；新增／移除素材不支援撤銷。筆跡或選取物件可轉 PNG 素材，畫布手繪不會自動送至 AI。</p>
+      <p>另存固定放在 LINE / Canvas（自動建立），同時保存可編輯 JSON（含所有素材，不受個別勾選影響）＋PNG，檔案依內容裁到最小尺寸。下方搜尋可依名稱／資料夾篩選 LINE 內所有畫布並直接開啟 JSON 繼續編輯；永遠另存新版，不覆寫原檔。舊版 v1 畫布可開啟，另存後升級為 v2。文字超出框會在 PNG 中裁切，請先拉大。可編輯 JSON 不包含 API 金鑰／AI 對話，但含所有素材內容，可能繼承 LINE 公開權限。</p>
+      <p>Colab：下載可編輯檔，在隨附 notebook 用自己的 Google 帳號手動上傳／處理，下載輸出後從「本機開啟」匯回。Colab 免費資源／GPU 不保證，會中斷；不當常駐後端。不自動上傳、授權 Drive 或傳送金鑰，僅用非機密去識別素材。</p>
+      <p>首次送出自動準備私有記憶，不必先按檢查。既有 Sheet 若被分享、刪除或格式損壞，會停止送出而不另建取代。Google HTTP 402 是付款／預付點數問題，不是圖片或記憶 Sheet 問題；須自行處理帳務，或明確選擇校內模型。</p>
+    </section>
+    <dialog id="previewDialog"><button id="previewClose" type="button">關閉預覽</button><br><img id="previewImage" alt="圖片放大預覽"></dialog>
+  <script>
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const items = [];
+    let workspace = null;
+    let loaded = false;
+    let busy = false;
+    let reading = 0;
+    let sequence = 0;
+    let maxBytes = 5 * 1024 * 1024;
+    let pasteChain = Promise.resolve();
+    let aiConfig = null;
+    const aiHistory = [];
+    let lastAnswer = '';
+    let conversationId = crypto.randomUUID();
+    let reviewRequestId = '';
+    let composing = false;
+    let lastImage = null;
+    let driveOffset = null;
+    let driveQuery = '';
+    const folders = [{ id: '', name: 'LINE' }];
+    let conversationTurns = 0;
+    let omittedHistory = 0;
+    function recentHistory(messages) {
+      let start = messages.length;
+      let size = 0;
+      while (start >= 2 && messages.length - start < 100) {
+        const nextSize = messages[start - 2].content.length + messages[start - 1].content.length;
+        if (size + nextSize > 36000) break;
+        size += nextSize; start -= 2;
+      }
+      return { history: messages.slice(start), omitted: start };
+    }
+    function imageSize(base64) {
+      return base64.length * 3 / 4 - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
+    }
+
+    function showTab(id) {
+      [['tabWork', 'workPanel'], ['tabMemory', 'memoryPanel'], ['tabHelp', 'helpPanel']].forEach(([tab, panel]) => {
+        const selected = tab === id;
+        $(tab).setAttribute('aria-selected', String(selected));
+        $(tab).tabIndex = selected ? 0 : -1;
+        $(panel).hidden = !selected;
+      });
+    }
+    const tabs = ['tabWork', 'tabMemory', 'tabHelp'];
+    tabs.forEach((id, index) => {
+      $(id).addEventListener('click', () => showTab(id));
+      $(id).addEventListener('keydown', event => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const target = event.key === 'Home' ? 0 : event.key === 'End' ? 2 :
+          (index + (event.key === 'ArrowRight' ? 1 : 2)) % 3;
+        showTab(tabs[target]); $(tabs[target]).focus();
+      });
+    });
+    function preview(src) {
+      $('previewImage').src = src;
+      $('previewDialog').showModal();
+    }
+    $('previewClose').addEventListener('click', () => $('previewDialog').close());
+
+    function rpc(name, ...args) {
+      return new Promise((resolve, reject) => {
+        google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name](...args);
+      });
+    }
+
+    function status(message, error = false) {
+      $('status').textContent = message;
+      $('status').classList.toggle('error', error);
+    }
+
+    function updateControls() {
+      const blocked = !loaded || busy;
+      $('destination').disabled = blocked;
+      $('files').disabled = blocked;
+      $('save').disabled = blocked || reading > 0 || !items.some(item => item.state === 'pending' && item.saveChoice.checked);
+      $('count').textContent = `勾選另存 ${items.filter(item => item.state === 'pending' && item.saveChoice.checked).length} / 待存 ${items.filter(item => item.state === 'pending').length} 項 / 已存 ${items.filter(item => item.state === 'saved').length} 項`;
+      document.querySelectorAll('.item input, .item button').forEach(element => {
+        element.disabled = busy || element.dataset.saved === 'true';
+      });
+      items.forEach(item => {
+        item.aiChoice.disabled = !aiConfig || !aiConfig.configured || busy || item.state === 'uncertain';
+        item.saveChoice.disabled = busy || item.state !== 'pending';
+        item.copyChoice.disabled = busy;
+        item.folderSelect.disabled = busy || item.state !== 'pending';
+        item.remove.disabled = busy;
+        item.rename.hidden = item.state !== 'saved';
+        item.rename.disabled = busy || item.state !== 'saved' || item.input.value.trim() === item.savedName;
+        if (item.textInput) item.textInput.disabled = busy || item.state === 'uncertain';
+      });
+      const model = selectedModel();
+      const fileIds = selectedFileIds();
+      const imageCount = fileIds.length + selectedDraftImages().length;
+      $('aiSend').disabled = blocked || !aiConfig || !model || !model.configured ||
+        reading > 0 || !$('aiPrompt').value.trim() || (!model.vision && imageCount > 0) || imageCount > 3 ||
+        selectedText().length > 12000 || (!!model.imageEdit && imageCount !== 1);
+      $('aiPrompt').disabled = busy;
+      $('aiModel').disabled = busy;
+      $('aiTask').disabled = busy;
+      $('aiApply').disabled = busy || (!lastAnswer && !lastImage);
+      ['driveOpen', 'driveSearch', 'driveRefresh', 'driveMore', 'driveQuery', 'addText', 'sourceURL', 'urlImport', 'applyFolder', 'includeHistory', 'allAI', 'allCopy', 'allSave'].forEach(id => { $(id).disabled = blocked; });
+      $('copySelected').disabled = blocked || !items.some(item => item.copyChoice.checked);
+      if (workspace) workspace.update();
+      $('aiReset').disabled = busy;
+      $('aiCopy').disabled = busy || !lastAnswer;
+      const campus = aiConfig && (aiConfig.models || []).find(model => model.provider === 'cgu' && model.id === 'gemma-4-26b-a4b-it');
+      $('aiUseCampus').disabled = busy || !campus || !campus.configured;
+      ['aiModelsRefresh', 'aiMemoryCreate', 'aiMemorySearch', 'aiReviewSave', 'aiMemoryQuery',
+        'aiRevised', 'aiReviewNotes', 'aiReviewState'].forEach(id => { $(id).disabled = busy; });
+      $('aiMemoryResults').querySelectorAll('button').forEach(button => { button.disabled = busy; });
+    }
+
+    function groupMode() {
+      const grouped = $('mode').value === 'group';
+      ['group', 'groupLabel', 'newGroupRow'].forEach(id => { $(id).hidden = !grouped; });
+    }
+
+    function addGroup(group) {
+      folders.push(group);
+      const option = document.createElement('option');
+      option.value = group.id;
+      option.textContent = group.name;
+      $('group').append(option);
+      items.forEach(item => {
+        const option = document.createElement('option'); option.value = group.id; option.textContent = group.name;
+        item.folderSelect.append(option);
+      });
+    }
+
+    function timestamp() {
+      const date = new Date();
+      const pad = number => String(number).padStart(2, '0');
+      return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+    }
+
+    function readData(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('無法讀取截圖，請重新貼上。'));
+        reader.onabort = () => reject(new Error('截圖讀取已取消。'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderMaterial(item, name) {
+      sequence++;
+      const li = document.createElement('li'); li.className = 'item';
+      const enlarge = document.createElement('button'); enlarge.type = 'button';
+      if (item.kind === 'text') {
+        enlarge.textContent = '文字';
+        enlarge.setAttribute('aria-label', `編輯素材 ${sequence}`);
+        enlarge.addEventListener('click', () => item.textInput.focus());
+      } else {
+        const image = document.createElement('img'); image.src = item.preview; image.alt = '圖片素材預覽';
+        enlarge.setAttribute('aria-label', `放大截圖 ${sequence}`);
+        enlarge.append(image); enlarge.addEventListener('click', () => preview(item.preview));
+      }
+      const details = document.createElement('div'); details.className = 'details';
+      const label = document.createElement('label'); label.textContent = `名稱 ${sequence}`;
+      const input = document.createElement('input'); input.type = 'text'; input.maxLength = 160; input.id = `screenshot-${sequence}`;
+      input.value = name.slice(0, 160); label.htmlFor = input.id;
+      input.setAttribute('aria-label', `素材 ${sequence} 檔名`);
+      input.addEventListener('input', updateControls);
+      const hint = document.createElement('div'); hint.className = 'hint result';
+      hint.textContent = item.sourceUrl || (item.kind === 'text' ? '文字素材' : `${Math.ceil(item.size / 1024)} KB`);
+      const aiChoice = document.createElement('input'); aiChoice.type = 'checkbox';
+      aiChoice.checked = !!aiConfig && (item.kind === 'text' || items.filter(entry => entry.kind === 'image' && entry.aiChoice.checked).length < 3);
+      const saveChoice = document.createElement('input'); saveChoice.type = 'checkbox'; saveChoice.checked = true;
+      saveChoice.setAttribute('aria-label', `另存素材 ${sequence}`);
+      const copyChoice = document.createElement('input'); copyChoice.type = 'checkbox'; copyChoice.checked = false;
+      const choices = [[aiChoice, ' AI'], [saveChoice, ' 另存'], [copyChoice, ' 複製']].map(([choice, text]) => {
+        const label = document.createElement('label'); label.append(choice, document.createTextNode(text));
+        choice.addEventListener('change', updateControls); return label;
+      });
+      choices[0].hidden = !aiConfig;
+      const folderLabel = document.createElement('label'); folderLabel.textContent = ' 資料夾 ';
+      const folderSelect = document.createElement('select'); folderSelect.setAttribute('aria-label', `素材 ${sequence} 目的資料夾`);
+      folders.forEach(folder => {
+        const option = document.createElement('option'); option.value = folder.id; option.textContent = folder.name;
+        folderSelect.append(option);
+      });
+      folderSelect.value = $('mode').value === 'group' ? $('group').value : '';
+      folderLabel.append(folderSelect);
+      details.append(label, input, hint, ...choices, folderLabel);
+      const rename = document.createElement('button'); rename.type = 'button';
+      rename.textContent = '更新 Drive 檔名'; rename.hidden = true;
+      rename.addEventListener('click', async () => {
+        if (busy || item.state !== 'saved') return;
+        busy = true; updateControls();
+        try {
+          const result = await rpc('renameScreenshotSource', {
+            id: item.fileId, expectedName: item.savedName, name: input.value.trim()
+          });
+          input.value = result.name; item.savedName = result.name;
+          status('Drive 檔名已更新；內容與連結不變。');
+        } catch (error) { status(`重新命名未確認：${error.message || error}。請檢查 Drive 檔名後再操作。`, true); }
+        finally { busy = false; updateControls(); }
+      });
+      let textInput, formatSelect;
+      if (item.kind === 'text') {
+        const formatLabel = document.createElement('label'); formatLabel.textContent = ' 格式 ';
+        formatSelect = document.createElement('select'); formatSelect.setAttribute('aria-label', `素材 ${sequence} 文字格式`);
+        [['doc', 'Google 文件'], ['txt', 'TXT']].forEach(([value, text]) => {
+          const option = document.createElement('option'); option.value = value; option.textContent = text; formatSelect.append(option);
+        });
+        formatSelect.value = 'doc'; formatLabel.append(formatSelect);
+        textInput = document.createElement('textarea'); textInput.className = 'source-text'; textInput.rows = 3;
+        textInput.maxLength = 12000; textInput.value = item.text;
+        textInput.setAttribute('aria-label', `素材 ${sequence} 文字內容`);
+        textInput.addEventListener('input', () => {
+          item.text = textInput.value;
+          if (item.state === 'saved') {
+            item.state = 'pending'; input.dataset.saved = 'false'; saveChoice.checked = true;
+            hint.textContent = '文字已修改；再次確認會另存新檔，不覆寫。';
+          }
+          updateControls();
+        });
+        details.append(formatLabel, textInput);
+      }
+      details.append(rename);
+      const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '移除';
+      remove.setAttribute('aria-label', `移除素材 ${sequence}`);
+      remove.addEventListener('click', () => {
+        if (item.preview && item.preview.startsWith('blob:')) URL.revokeObjectURL(item.preview);
+        items.splice(items.indexOf(item), 1); li.remove(); updateControls();
+        if (workspace) workspace.remove(item);
+      });
+      Object.assign(item, { input, hint, remove, aiChoice, saveChoice, copyChoice, folderSelect, textInput, formatSelect, rename });
+      li.append(enlarge, details, remove); $('items').append(li); items.push(item); updateControls();
+      if (workspace) workspace.add(item);
+      return item;
+    }
+
+    async function addFiles(files) {
+      if (!loaded || busy) {
+        status('請等候載入或儲存完成，再貼上截圖。', true);
+        return;
+      }
+      reading++;
+      updateControls();
+      let firstInput;
+      const errors = [];
+      try {
+        for (const file of files) {
+          if (!['image/png', 'image/jpeg'].includes(file.type)) {
+            errors.push('只接受 PNG/JPEG 圖片。');
+            continue;
+          }
+          if (!file.size || file.size > maxBytes || items.length >= 20 ||
+              items.reduce((total, item) => total + item.size, 0) + file.size > 25 * 1024 * 1024) {
+            errors.push('超過限制：20 張、每張 5 MB、佇列總計 25 MB，或圖片為空。');
+            continue;
+          }
+          const data = file.dataURL || await readData(file);
+          const item = {
+            size: file.size, mimeType: file.type, base64: data.slice(data.indexOf(',') + 1),
+            kind: 'image', state: 'pending', preview: file.dataURL || URL.createObjectURL(file), sourceId: file.sourceId || '', sourceUrl: file.sourceUrl || ''
+          };
+          const name = file.name ? file.name.replace(/\.(png|jpe?g)$/i, '') :
+            `Screenshot_${timestamp()}_${String(sequence + 1).padStart(2, '0')}`;
+          renderMaterial(item, name);
+          $('materialsDetails').open = true;
+          firstInput = firstInput || item.input;
+        }
+        status(errors.length ? errors.join('\n') : '已加入草稿；可先 AI 修改或確認另存。', errors.length > 0);
+      } catch (error) {
+        status(error.message, true);
+      } finally {
+        reading--;
+        updateControls();
+        if (firstInput) {
+          firstInput.focus();
+          firstInput.select();
+        }
+      }
+    }
+
+    function enqueue(files) {
+      if (!loaded || busy) {
+        status('請等候載入或儲存完成，再貼上截圖。', true);
+        return;
+      }
+      pasteChain = pasteChain.then(() => addFiles(files));
+    }
+
+    async function save() {
+      if ($('save').disabled) return;
+      const pending = items.filter(item => item.state === 'pending' && item.saveChoice.checked);
+      const invalid = pending.find(item => !item.input.value.trim() ||
+        item.input.value.trim().length > 160 || /[\\/\u0000-\u001f\u007f]/.test(item.input.value) ||
+        /^\.\.?$/.test(item.input.value.trim()) ||
+        item.kind === 'text' && (!item.textInput.value.trim() || item.textInput.value.length > 12000));
+      if (invalid) {
+        status('請填寫有效名稱（1–160 字，不含斜線或控制字元）。', true);
+        invalid.input.focus();
+        return;
+      }
+      if (pending.some(item => item.folderSelect.value === undefined)) {
+        status('請先選取群組，或建立新群組。', true);
+        return;
+      }
+      if ($('mode').value === 'group' && $('newGroup').value.trim()) {
+        status('新群組尚未建立，請先按「建立並選取」或清空該欄。', true);
+        $('newGroup').focus();
+        return;
+      }
+      busy = true;
+      updateControls();
+      let saved = 0;
+      try {
+        for (const item of pending) {
+          status(`正在儲存 ${saved + 1} / ${pending.length}，請勿關閉視窗…`);
+          item.state = 'uploading';
+          const result = item.kind === 'text' ? await rpc('saveScreenshotText', {
+            name: item.input.value.trim(), groupId: item.folderSelect.value, text: item.textInput.value, format: item.formatSelect.value
+          }) : await rpc('saveScreenshotImage', {
+            name: item.input.value.trim(), groupId: item.folderSelect.value, mimeType: item.mimeType, base64: item.base64
+          });
+          item.state = 'saved';
+          item.fileId = result.id;
+          item.sourceId = '';
+          item.input.value = result.name;
+          item.savedName = result.name;
+          item.input.dataset.saved = 'false';
+          const link = document.createElement('a');
+          link.href = result.url;
+          link.rel = 'noopener noreferrer';
+          link.textContent = '已儲存 — 開啟檔案';
+          item.hint.replaceChildren(link);
+          saved++;
+        }
+        status(`已儲存 ${saved} 項素材。原檔未覆寫。`);
+      } catch (error) {
+        const uncertain = pending.find(item => item.state === 'uploading');
+        if (uncertain) {
+          uncertain.state = 'uncertain';
+          uncertain.input.dataset.saved = 'true';
+          uncertain.hint.textContent = '結果未確認；請先檢查 Drive，避免重複上傳。確認後可移除此項。';
+        }
+        status(`本次已確認儲存 ${saved} 張。${error.message || String(error)}\n失敗項目可能已建立，請先檢查目標資料夾；其餘未送出截圖仍保留。`, true);
+      } finally {
+        busy = false;
+        updateControls();
+      }
+    }
+
+    function addAIMessage(role, content) {
+      const article = document.createElement('article');
+      const heading = document.createElement('strong');
+      heading.textContent = role === 'user' ? '您\n' : 'CGU AI\n';
+      if (role !== 'user' && typeof screenshotMarkdown === 'function') {
+        const body = document.createElement('div'); screenshotMarkdown(body, content); article.append(heading, body);
+      } else article.append(heading, document.createTextNode(content));
+      $('aiMessages').append(article);
+      article.scrollIntoView({ block: 'nearest' });
+    }
+
+    function selectedModel() {
+      return aiConfig && (aiConfig.models || []).find(model => `${model.provider}:${model.id}` === $('aiModel').value);
+    }
+    function selectedFileIds() {
+      return items.filter(item => item.kind === 'image' && item.state === 'saved' && item.aiChoice.checked).map(item => item.fileId);
+    }
+    function selectedDraftImages() {
+      return items.filter(item => item.kind === 'image' && item.state === 'pending' && item.aiChoice.checked)
+        .map(item => ({ mimeType: item.mimeType, base64: item.base64 }));
+    }
+    function selectedText() {
+      return items.filter(item => item.kind === 'text' && item.aiChoice.checked)
+        .map(item => `【${item.input.value}】${item.sourceUrl ? '\n來源：' + item.sourceUrl : ''}\n${item.textInput.value}`).join('\n\n');
+    }
+    function modelControls() {
+      const model = selectedModel();
+      $('aiModelHint').textContent = model ? `${model.hint} ${model.configured ? '' : '尚未設定金鑰或帳號未開放此模型。'}` : '';
+      updateControls();
+    }
+    function renderModels(config) {
+      const previous = $('aiModel').value;
+      aiConfig = config;
+      $('aiModel').replaceChildren();
+      const groups = new Map();
+      const imageMode = $('aiTask').value === 'image';
+      const available = (config.models || []).filter(model => !!model.imageEdit === imageMode);
+      available.forEach(model => {
+        if (!groups.has(model.group)) {
+          const group = document.createElement('optgroup'); group.label = model.group;
+          groups.set(model.group, group); $('aiModel').append(group);
+        }
+        const option = document.createElement('option');
+        option.value = `${model.provider}:${model.id}`;
+        option.textContent = `${model.id} ${model.imageEdit ? '（實際改圖）' : model.vision ? '（看圖／文字）' : '（僅文字）'}${model.configured ? '' : ' — 未設定／未開放'}`;
+        groups.get(model.group).append(option);
+      });
+      const defaultValue = `cgu:${config.model}`;
+      $('aiModel').value = available.some(model => `${model.provider}:${model.id}` === previous) ?
+        previous : defaultValue;
+      if (!available.some(model => `${model.provider}:${model.id}` === $('aiModel').value) && available.length) $('aiModel').value = `${available[0].provider}:${available[0].id}`;
+      $('aiConfig').textContent = config.error || (config.memoryConfigured ? '私有記憶已設定。每次送出將記錄提問、答案、模型及截圖 ID。' :
+        '首次送出會自動建立私有記憶；不必先按檢查。');
+      modelControls();
+    }
+    function memoryLink(url) {
+      $('aiMemoryLink').href = url; $('aiMemoryLink').hidden = false;
+    }
+    $('aiModel').addEventListener('change', modelControls);
+    $('aiTask').addEventListener('change', () => { resetAI(); if (aiConfig) renderModels(aiConfig); });
+    $('aiPrompt').addEventListener('input', updateControls);
+    $('aiPrompt').addEventListener('compositionstart', () => { composing = true; });
+    $('aiPrompt').addEventListener('compositionend', () => { composing = false; });
+    $('aiPrompt').addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
+          !event.isComposing && !composing && event.keyCode !== 229) {
+        event.preventDefault(); event.stopPropagation();
+        $('aiSend').click();
+      }
+    });
+    function resetAI() {
+      aiHistory.length = 0;
+      lastAnswer = '';
+      lastImage = null;
+      conversationId = crypto.randomUUID();
+      conversationTurns = 0; omittedHistory = 0; $('restoredSources').replaceChildren();
+      $('aiMessages').replaceChildren();
+      $('aiOutput').hidden = true;
+      $('aiBillingActions').hidden = true;
+      $('aiStatus').textContent = '新對話已開始；可重新選取圖片。舊紀錄保留於私有記憶。';
+      updateControls();
+    }
+    $('aiReset').addEventListener('click', resetAI);
+    $('aiSend').addEventListener('click', async () => {
+      if ($('aiSend').disabled) return;
+      const prompt = $('aiPrompt').value.trim();
+      const fileIds = selectedFileIds();
+      const model = $('aiModel').value;
+      const requestId = crypto.randomUUID();
+      const recent = recentHistory($('includeHistory').checked ? aiHistory : []);
+      busy = true;
+      updateControls();
+      $('aiBillingActions').hidden = true;
+      $('aiStatus').textContent = '正在記錄請求並呼叫所選模型；請勿重複送出或關閉視窗。';
+      try {
+        const result = await rpc('askScreenshotAI', {
+          fileIds, prompt, history: recent.history.map(message => ({ ...message })),
+          images: selectedDraftImages(), sourceText: selectedText(),
+          sourceIds: [...new Set(items.filter(item => item.aiChoice.checked).map(item => item.sourceId).filter(Boolean))],
+          model, requestId, conversationId
+        });
+        aiHistory.push({ role: 'user', content: prompt }, { role: 'assistant', content: result.answer });
+        const retained = recentHistory(aiHistory);
+        aiHistory.splice(0, aiHistory.length, ...retained.history);
+        omittedHistory += retained.omitted;
+        conversationTurns++;
+        lastAnswer = result.answer;
+        lastImage = result.image || null;
+        memoryLink(result.memoryUrl);
+        aiConfig.memoryConfigured = true;
+        $('aiConfig').textContent = '私有記憶已設定。每次送出自動記錄。';
+        addAIMessage('user', prompt);
+        addAIMessage('assistant', result.answer);
+        $('aiPrompt').value = '';
+        $('aiOutput').hidden = false;
+        if (typeof screenshotMarkdown === 'function' && !lastImage) screenshotMarkdown($('aiOutputText'), lastAnswer);
+        else $('aiOutputText').textContent = lastImage ? '圖片草稿 · 尚未另存' : lastAnswer;
+        $('aiOutputImage').hidden = !lastImage;
+        if (lastImage) $('aiOutputImage').src = 'data:' + lastImage.mimeType + ';base64,' + lastImage.base64;
+        $('aiApply').textContent = lastImage ? '加入圖片素材' : '加入文字素材';
+        const contextNotice = (omittedHistory + (result.omittedMessages || 0)) > 0 ?
+          ' 較舊對話未傳送（保留於私有記憶）。' : '';
+        $('aiStatus').textContent = (result.truncated ?
+          '答案達輸出上限，內容尚未完整。可要求簡短整理或開始新對話。' :
+          `已回覆（${result.model}），本段 ${conversationTurns} 次提問。`) + contextNotice;
+        if (selectedModel().imageEdit) $('aiStatus').textContent += ' 改圖只使用當次選圖／指令。';
+      } catch (error) {
+        const message = error.message || String(error);
+        $('aiStatus').textContent = `AI 未完成：${message}。沒有自動重試；圖片及草稿未變更。`;
+        $('aiBillingActions').hidden = !/Google API.*HTTP 402/.test(message);
+      } finally {
+        busy = false;
+        updateControls();
+      }
+    });
+    $('aiUseCampus').addEventListener('click', () => {
+      if ($('aiUseCampus').disabled) return;
+      $('aiTask').value = 'text';
+      renderModels(aiConfig);
+      $('aiModel').value = 'cgu:gemma-4-26b-a4b-it';
+      modelControls();
+      $('aiBillingActions').hidden = true;
+      $('aiStatus').textContent = '已選擇 CGU 校內 Gemma，草稿與提問保留。按 Enter 才會送出；未自動切換或重試。';
+    });
+    function setTextDraft(text, name, sourceId = '', sourceUrl = '') {
+      if (text.length > 12000) throw new Error('文字草稿最多 12000 字。');
+      if (items.length >= 20) throw new Error('素材區最多 20 項，請先移除不需要的項目。');
+      const item = renderMaterial({ kind: 'text', text, state: 'pending', size: 0, sourceId, sourceUrl },
+        name || `Text_${timestamp()}_${sequence + 1}`);
+      item.textInput.focus();
+      return item;
+    }
+    $('addText').addEventListener('click', () => {
+      try { setTextDraft('', `Text_${timestamp()}`); }
+      catch (error) { status(error.message, true); }
+    });
+    $('aiApply').addEventListener('click', async () => {
+      if (busy) return;
+      if (lastImage) {
+        const image = lastImage;
+        if (items.length >= 20 || items.reduce((total, item) => total + item.size, 0) + imageSize(image.base64) > 25 * 1024 * 1024) {
+          status('佇列已滿；先移除不需要的項目，AI 結果仍保留。', true); return;
+        }
+        items.forEach(item => { item.aiChoice.checked = false; item.saveChoice.checked = false; });
+        await addFiles([{ type: image.mimeType, size: imageSize(image.base64),
+          dataURL: 'data:' + image.mimeType + ';base64,' + image.base64, name: `AI_${timestamp()}.png` }]);
+      } else if (lastAnswer) {
+        try {
+          const item = setTextDraft(lastAnswer, `AI_Text_${timestamp()}`);
+          item.aiChoice.checked = false; updateControls();
+        } catch (error) { status(error.message, true); }
+      }
+    });
+    $('aiOutputImage').addEventListener('click', () => preview($('aiOutputImage').src));
+    $('applyFolder').addEventListener('click', () => {
+      const id = $('mode').value === 'group' ? $('group').value : '';
+      if (id === undefined || $('mode').value === 'group' && !id) { status('請先選取目的資料夾。', true); return; }
+      items.filter(item => item.state === 'pending' && item.saveChoice.checked).forEach(item => { item.folderSelect.value = id; });
+      status('已套用至勾選另存素材；未儲存。');
+    });
+    async function importMaterial(source) {
+      if (source.kind === 'text') setTextDraft(source.text, source.name.slice(0, 150) + '_副本', source.sourceId || '', source.sourceUrl || '');
+      else await addFiles([{ type: source.mimeType, size: imageSize(source.base64),
+        dataURL: 'data:' + source.mimeType + ';base64,' + source.base64, name: source.name.slice(0, 150),
+        sourceId: source.sourceId, sourceUrl: source.sourceUrl }]);
+    }
+    $('urlImport').addEventListener('click', async () => {
+      if (busy || !loaded) return;
+      busy = true; updateControls(); $('urlStatus').textContent = '讀取網址中…';
+      try {
+        const source = await rpc('importScreenshotURL', $('sourceURL').value.trim());
+        busy = false;
+        await importMaterial(source);
+        $('urlStatus').textContent = source.truncated ? '已匯入前 12000 字；全文超出素材限制。' : '已匯入素材，尚未送至 AI／另存。';
+      } catch (error) { $('urlStatus').textContent = `無法匯入：${error.message || error}。可開啟連結後貼上獲授權內容。`; }
+      finally { busy = false; updateControls(); }
+    });
+    async function loadDrive(more = false, refresh = false) {
+      if (busy) return;
+      if (!more) { driveQuery = $('driveQuery').value; driveOffset = 0; $('driveResults').replaceChildren(); }
+      busy = true; updateControls();
+      $('driveStatus').textContent = '搜尋中…';
+      try {
+        const result = await rpc('listScreenshotSources', { query: driveQuery, offset: driveOffset, refresh });
+        driveOffset = result.nextOffset;
+        $('driveMore').hidden = driveOffset === null;
+        result.files.forEach(file => {
+          const li = document.createElement('li');
+          const label = document.createElement('span'); label.textContent = file.name + ' · ' + file.path;
+          const button = document.createElement('button'); button.type = 'button'; button.textContent = '選取';
+          button.addEventListener('click', async () => {
+            if (busy) return;
+            busy = true; updateControls();
+            try {
+              const source = await rpc('readScreenshotSource', file.id);
+              busy = false;
+              await importMaterial(source);
+              $('driveStatus').textContent = '已載入草稿；原檔未修改。';
+              showTab('tabWork');
+            } catch (error) { $('driveStatus').textContent = `讀取失敗：${error.message || error}`; }
+            finally { busy = false; updateControls(); }
+          });
+          li.append(label, button); $('driveResults').append(li);
+        });
+        $('driveStatus').textContent = `找到 ${result.total} 個來源`;
+      } catch (error) { $('driveStatus').textContent = `搜尋失敗：${error.message || error}`; }
+      finally { busy = false; updateControls(); }
+    }
+    $('driveOpen').addEventListener('click', () => { $('drivePanel').hidden = false; loadDrive(); });
+    $('driveClose').addEventListener('click', () => { $('drivePanel').hidden = true; });
+    $('driveSearch').addEventListener('click', () => loadDrive());
+    $('driveRefresh').addEventListener('click', () => loadDrive(false, true));
+    $('driveQuery').addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); loadDrive(); }
+    });
+    $('driveMore').addEventListener('click', () => loadDrive(true));
+    $('aiModelsRefresh').addEventListener('click', async () => {
+      busy = true; updateControls();
+      try { renderModels(await rpc('refreshScreenshotModels')); $('aiStatus').textContent = '模型清單已核對；專用語音／向量／生成模型不做問答。'; }
+      catch (error) { $('aiStatus').textContent = `模型核對失敗：${error.message || error}`; }
+      finally { busy = false; updateControls(); }
+    });
+    $('aiMemoryCreate').addEventListener('click', async () => {
+      busy = true; updateControls();
+      try {
+        const result = await rpc('initializeScreenshotMemory');
+        memoryLink(result.url); aiConfig.memoryConfigured = true;
+        $('aiConfig').textContent = '私有記憶已設定，每次請求與答案將記錄。';
+        $('aiStatus').textContent = '私有記憶已就緒；不共用、不放進 LINE 資料夾。';
+      } catch (error) { $('aiStatus').textContent = `記憶建立／檢查失敗：${error.message || error}`; }
+      finally { busy = false; updateControls(); }
+    });
+    async function openMemory(requestId) {
+      if (busy) return;
+      busy = true; updateControls();
+      try {
+        const result = await rpc('openScreenshotMemory', requestId);
+        aiHistory.splice(0, aiHistory.length, ...result.history);
+        $('restoredSources').replaceChildren();
+        result.fileIds.forEach(id => {
+          const button = document.createElement('button'); button.type = 'button'; button.textContent = `載入舊圖 ${id.slice(0, 10)}…`;
+          button.addEventListener('click', async () => {
+            if (busy) return;
+            busy = true; updateControls();
+            try {
+              const source = await rpc('importScreenshotURL', 'https://drive.google.com/file/d/' + id + '/view');
+              busy = false; await importMaterial(source);
+              button.remove(); $('aiStatus').textContent = '舊圖已加入可選素材；未送至 AI／另存。';
+            } catch (error) { $('aiStatus').textContent = `舊圖無法載入：${error.message || error}。請重新選擇來源。`; }
+            finally { busy = false; updateControls(); }
+          });
+          $('restoredSources').append(button);
+        });
+        conversationTurns = result.history.length / 2;
+        omittedHistory = result.omittedMessages || 0;
+        conversationId = crypto.randomUUID();
+        lastAnswer = result.history.at(-1).content;
+        lastImage = null; $('aiOutput').hidden = false; $('aiOutputImage').hidden = true;
+        if (typeof screenshotMarkdown === 'function') screenshotMarkdown($('aiOutputText'), lastAnswer);
+        else $('aiOutputText').textContent = lastAnswer;
+        $('aiApply').textContent = '加入文字素材';
+        $('aiMessages').replaceChildren();
+        result.history.forEach(message => addAIMessage(message.role, message.content));
+        const memoryModel = (aiConfig.models || []).find(model => `${model.provider}:${model.id}` === result.model);
+        $('aiTask').value = memoryModel && memoryModel.imageEdit ? 'image' : 'text';
+        renderModels(aiConfig);
+        if (memoryModel) $('aiModel').value = result.model;
+        reviewRequestId = result.requestId;
+        $('aiReview').hidden = false;
+        $('aiReviewOriginal').textContent = `原始回答：${result.answer}`;
+        $('aiRevised').value = result.revised || result.answer;
+        $('aiReviewState').value = result.review;
+        $('aiReviewNotes').value = result.notes;
+        $('aiStatus').textContent = `已手動帶入文字對話；舊圖片不會偷偷加入，請在素材區選擇要使用的來源。${omittedHistory ? ' 較舊部分未帶入。' : ''}`;
+        modelControls();
+      } catch (error) { $('aiStatus').textContent = `無法開啟：${error.message || error}`; }
+      finally { busy = false; updateControls(); }
+    }
+    $('aiMemorySearch').addEventListener('click', async () => {
+      busy = true; updateControls();
+      try {
+        const result = await rpc('searchScreenshotMemory', $('aiMemoryQuery').value);
+        memoryLink(result.url); $('aiMemoryResults').replaceChildren();
+        result.results.forEach(item => {
+          const li = document.createElement('li');
+          const text = document.createElement('p');
+          text.textContent = `${item.model} — ${item.state} / ${item.review}\n${item.prompt.slice(0, 160)}`;
+          li.append(text);
+          if (item.state === 'COMPLETE') {
+            const button = document.createElement('button'); button.type = 'button';
+            button.textContent = '開啟／帶入對話並修訂'; button.addEventListener('click', () => openMemory(item.requestId));
+            li.append(button);
+          }
+          $('aiMemoryResults').append(li);
+        });
+        $('aiStatus').textContent = `找到 ${result.results.length} 筆（最多顯示 20 筆）；未自動帶入任何記憶。`;
+      } catch (error) { $('aiStatus').textContent = `記憶搜尋失敗：${error.message || error}`; }
+      finally { busy = false; updateControls(); }
+    });
+    $('aiReviewSave').addEventListener('click', async () => {
+      busy = true; updateControls();
+      try {
+        await rpc('reviewScreenshotMemory', { requestId: reviewRequestId, revised: $('aiRevised').value,
+          review: $('aiReviewState').value, notes: $('aiReviewNotes').value });
+        $('aiStatus').textContent = '修訂／審核已保存，原始回答不變。重新開啟時才採用核准修訂版；沒有訓練或發布。';
+      } catch (error) { $('aiStatus').textContent = `修訂未保存：${error.message || error}`; }
+      finally { busy = false; updateControls(); }
+    });
+    $('aiCopy').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(lastAnswer);
+        $('aiStatus').textContent = '答案已複製，請人工核對後使用。';
+      } catch (error) {
+        $('aiStatus').textContent = '瀏覽器未允許複製，請選取答案文字後按 Ctrl+C。';
+      }
+    });
+    [['allAI', 'aiChoice'], ['allCopy', 'copyChoice'], ['allSave', 'saveChoice']].forEach(([id, property]) => {
+      $(id).addEventListener('click', () => {
+        if ($(id).disabled) return;
+        const eligible = items.filter(item => !item[property].disabled);
+        const checked = eligible.some(item => !item[property].checked);
+        eligible.forEach(item => { item[property].checked = checked; }); updateControls();
+      });
+    });
+
+    function escapeHTML(value) {
+      return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+    }
+    $('copySelected').addEventListener('click', async () => {
+      if ($('copySelected').disabled) return;
+      const selected = items.filter(item => item.copyChoice.checked);
+      const text = selected.map(item => item.kind === 'text' ? item.textInput.value :
+        `${item.input.value}${item.fileUrl ? '\n' + item.fileUrl : '\n[圖片素材]'}`
+      ).join('\n\n');
+      const images = selected.filter(item => item.kind === 'image');
+      try {
+        if (!images.length) await navigator.clipboard.writeText(text);
+        else {
+          if (!navigator.clipboard.write || typeof ClipboardItem !== 'function') throw new Error('此瀏覽器不支援複製圖片，請另存後開啟檔案複製。');
+          const html = selected.map(item => item.kind === 'text' ?
+            `<pre>${escapeHTML(item.textInput.value)}</pre>` :
+            `<p>${escapeHTML(item.input.value)}</p><img alt="${escapeHTML(item.input.value)}" src="data:${item.mimeType};base64,${item.base64}">`).join('\n');
+          const content = { 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) };
+          if (selected.length === 1 && images[0].mimeType === 'image/png') {
+            const response = await fetch('data:image/png;base64,' + images[0].base64);
+            content['image/png'] = await response.blob();
+          }
+          await navigator.clipboard.write([new ClipboardItem(content)]);
+        }
+        status('已複製勾選素材；混合圖片以 HTML 貼上，接收程式須支援富文字。');
+      } catch (error) { status(`複製失敗：${error.message || error}。素材未變更。`, true); }
+    });
+
+    document.addEventListener('paste', event => {
+      const files = Array.from(event.clipboardData ? event.clipboardData.items : [])
+        .filter(item => item.kind === 'file' && item.type.startsWith('image/'))
+        .map(item => item.getAsFile()).filter(Boolean);
+      if (files.length) {
+        event.preventDefault();
+        const text = event.clipboardData.getData && event.clipboardData.getData('text/plain');
+        enqueue(files);
+        if (aiConfig && text && text.trim() && !files.some(file => file.name === text.trim()) && !busy && loaded) {
+          pasteChain = pasteChain.then(() => {
+            try { setTextDraft(text); }
+            catch (error) { status(error.message, true); }
+          });
+        }
+      } else if (event.clipboardData && event.clipboardData.getData &&
+          !(event.target && (['INPUT', 'TEXTAREA'].includes(event.target.tagName) || event.target.isContentEditable))) {
+        const text = event.clipboardData.getData('text/plain');
+        if (text && aiConfig) {
+          event.preventDefault();
+          if (busy || !loaded) { status('請等候目前操作完成。', true); return; }
+          try {
+            setTextDraft(text);
+            if (/^https:\/\/\S+$/.test(text.trim())) {
+              $('sourceURL').value = text.trim();
+              $('urlStatus').textContent = '網址已貼上；按「讀取為素材」取得內容，不會自動抓取。';
+            }
+            showTab('tabWork');
+          }
+          catch (error) { status(error.message, true); }
+        }
+      }
+    });
+    document.addEventListener('keydown', event => {
+      if (event.ctrlKey && event.key === 'Enter' && (!event.target || event.target.tagName !== 'TEXTAREA')) {
+        event.preventDefault(); save();
+      }
+    });
+    document.addEventListener('dragover', event => { event.preventDefault(); });
+    document.addEventListener('drop', event => {
+      event.preventDefault();
+      $('dropZone').classList.remove('dragging');
+      const files = Array.from(event.dataTransfer.files);
+      if (files.length) enqueue(files);
+      else if (aiConfig && !busy && loaded) {
+        const text = event.dataTransfer.getData('text/plain');
+        if (text) {
+          try { setTextDraft(text); }
+          catch (error) { status(error.message, true); }
+        }
+      }
+    });
+    $('dropZone').addEventListener('dragenter', () => $('dropZone').classList.add('dragging'));
+    $('dropZone').addEventListener('dragleave', () => $('dropZone').classList.remove('dragging'));
+    $('files').addEventListener('change', event => {
+      enqueue(Array.from(event.target.files));
+      event.target.value = '';
+    });
+    $('mode').addEventListener('change', groupMode);
+    $('save').addEventListener('click', save);
+    $('createGroup').addEventListener('click', async () => {
+      const name = $('newGroup').value.trim();
+      if (!name) { status('請填寫群組名稱。', true); $('newGroup').focus(); return; }
+      busy = true;
+      updateControls();
+      try {
+        const parentId = $('mode').value === 'group' ? $('group').value : '';
+        const group = await rpc('createScreenshotGroup', name, parentId);
+        addGroup(group);
+        $('group').value = group.id;
+        $('newGroup').value = '';
+        items.filter(item => item.state === 'pending' && item.saveChoice.checked).forEach(item => { item.folderSelect.value = group.id; });
+        status('已建立並選取群組；現在可貼上或儲存截圖。');
+      } catch (error) {
+        status(`${error.message || String(error)}\n若連線中斷，請重新開啟視窗確認群組是否已建立。`, true);
+      } finally {
+        busy = false;
+        updateControls();
+      }
+    });
+    window.addEventListener('beforeunload', event => {
+      if (busy || aiHistory.length || items.some(item => item.state !== 'saved') || workspace && workspace.dirty()) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    });
+    window.addEventListener('pagehide', () => items.forEach(item => { if (item.preview && item.preview.startsWith('blob:')) URL.revokeObjectURL(item.preview); }));
+    /* SCREENSHOT_WORKSPACE_EXTENSION */
+    if (typeof createScreenshotWorkspace === 'function') {
+      workspace = createScreenshotWorkspace({
+        element: $, blocked: () => busy || reading > 0 || !loaded,
+        setBusy: value => { busy = value; updateControls(); }, rpc,
+        destination: () => $('mode').value === 'group' ? $('group').value : '',
+        addImage: file => addFiles([file]),
+        clear: () => {
+          items.forEach(item => { if (item.preview && item.preview.startsWith('blob:')) URL.revokeObjectURL(item.preview); if (workspace) workspace.remove(item); });
+          items.splice(0); $('items').replaceChildren(); resetAI();
+        },
+        material: saved => {
+          const item = renderMaterial(saved.kind === 'text' ? { kind: 'text', text: saved.text, state: 'pending', size: 0 } :
+            { kind: 'image', mimeType: saved.mimeType, base64: saved.base64, preview: 'data:' + saved.mimeType + ';base64,' + saved.base64,
+              state: 'pending', size: imageSize(saved.base64) }, saved.name);
+          if (item.formatSelect) item.formatSelect.value = saved.textFormat;
+          return item;
+        }
+      });
+    }
+    rpc('getScreenshotInbox').then(result => {
+      result.groups.forEach(addGroup);
+      $('folderLink').href = result.url;
+      maxBytes = result.maxBytes;
+      aiConfig = result.ai || null;
+      $('driveOpen').hidden = !aiConfig;
+      $('urlRow').hidden = !aiConfig;
+      $('addText').hidden = !aiConfig;
+      $('tabMemory').hidden = !aiConfig;
+      $('aiModelsRefresh').hidden = !aiConfig;
+      $('aiPanel').hidden = !aiConfig;
+      if (aiConfig) renderModels(aiConfig);
+      loaded = true;
+      updateControls();
+      status('準備完成。按 Ctrl+V 貼上截圖。');
+      $('dropZone').focus();
+    }).catch(error => status(`無法載入：${error.message || String(error)}。請關閉後重新開啟。`, true));
+  </script>
+</body>
+</html>

@@ -57,5 +57,7 @@ test('generated signed health verifies schema and target without reading patient
   assert.deepEqual(reads, ['headers']);
   env.signature = 'bad';
   assert.equal(context.doPost({ postData: { contents: JSON.stringify(env) } }).error, 'INVALID_SIGNATURE');
+  env.action = 'hah.read';
+  assert.equal(context.doPost({ postData: { contents: JSON.stringify(env) } }).error, 'INVALID_ENVELOPE');
   assert.equal(reads.length, 1);
 });

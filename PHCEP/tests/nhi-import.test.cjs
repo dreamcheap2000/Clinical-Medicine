@@ -32,6 +32,7 @@ function fakeSheet(name) {
   const sheet = {
     state,
     getName: () => name,
+    getSheetId: () => 1,
     getMaxRows: () => state.maxRows,
     getMaxColumns: () => state.maxColumns,
     insertColumnsAfter(after, count) { state.maxColumns += count; },
@@ -42,7 +43,7 @@ function fakeSheet(name) {
     getDataRange() { return sheet.getRange(1, 1, sheet.getLastRow(), state.cells[0].length); },
     setFrozenRows(count) { state.frozenRows = count; },
     setFrozenColumns(count) { state.frozenColumns = count; },
-    getActiveRange: () => ({ getRow: () => state.activeRow }),
+    getActiveRange: () => ({ getRow: () => state.activeRow, getNumRows: () => 1 }),
     getLastRow() {
       let last = 0;
       state.cells.forEach((row, index) => {
@@ -98,6 +99,7 @@ function server({ sheet, activeSheet } = {}) {
   };
   const spreadsheet = {
     getId: () => 'synthetic-sheet-id',
+    getActiveSheet: () => activeSheet || state.sheets.get(TAB),
     getSheetByName: name => state.sheets.get(name) || null,
     insertSheet(name) {
       assert.ok(state.lock, 'sheet must be created under the lock');
@@ -121,6 +123,7 @@ function server({ sheet, activeSheet } = {}) {
       formatDate: () => '2026/11/01 22:40',
       base64Encode: value => Buffer.from(value).toString('base64'),
       base64Decode: value => Buffer.from(value, 'base64'),
+      getUuid: () => crypto.randomUUID(),
       newBlob: value => ({ getDataAsString: () => Buffer.from(value).toString('utf8') }),
       computeHmacSha256Signature: (value, secret) => crypto.createHmac('sha256', secret).update(value).digest()
     },
@@ -162,8 +165,89 @@ function server({ sheet, activeSheet } = {}) {
   });
   vm.runInContext(bound('NhiSheet.gs'), context, { filename: 'NhiSheet.gs' });
   vm.runInContext(bound('NhiPatientApi.gs'), context, { filename: 'NhiPatientApi.gs' });
+  vm.runInContext(bound('HahSheet.gs'), context, { filename: 'HahSheet.gs' });
   return { context, state, props };
 }
+
+test('HaH creates a separate sheet and fails closed until explicitly enabled', () => {
+  const { context, state, props } = server();
+  context.nhiSetupSheet();
+  context.hahSetupSheet();
+  const sheet = state.sheets.get('NHI在宅急症個案');
+  assert.ok(sheet);
+  assert.ok(state.sheets.get(TAB));
+  assert.equal(sheet.state.cells[0][0], 'recordId');
+  const secret = 'synthetic-only-signing-secret-for-tests';
+  const fields = { cph_txtID: 'SYNTHETIC', cph_txtBirth_txt: '1990/01/01',
+    cph_chkBRE1: '1', cph_txtNARRATIVE: 'synthetic' };
+  const requestId = crypto.randomUUID();
+  const dispatch = (action, payload) => context.nhiWithLock_(() =>
+    context.hahDispatch_(action, payload, secret));
+  assert.throws(() => dispatch('hah.extract', { fields, requestId }), /HAH_DISABLED/);
+  props.HAH_DATA_ENABLED = 'true';
+  const saved = plain(dispatch('hah.extract', { fields, requestId }));
+  assert.equal(saved.workflowStatus, 'DRAFT');
+  assert.deepEqual(plain(dispatch('hah.extract', { fields, requestId })), saved);
+  assert.throws(() => dispatch('hah.extract', {
+    fields: { ...fields, cph_txtNARRATIVE: 'changed' }, requestId
+  }), /HAH_REQUEST_CONFLICT/);
+  assert.equal(sheet.getLastRow(), 2);
+  assert.throws(() => dispatch('hah.read', { recordId: saved.recordId }), /HAH_NOT_PENDING/);
+  sheet.getRange(2, 2).setValues([['PENDING']]);
+  assert.deepEqual(plain(dispatch('hah.read', { recordId: saved.recordId })).fields, fields);
+  assert.throws(() => dispatch('hah.extract', {
+    fields: { ...fields, cph_txtNARRATIVE: '=IMPORTXML(...)' }, requestId: crypto.randomUUID()
+  }), /HAH_INVALID_FIELDS/);
+  assert.throws(() => dispatch('hah.extract', {
+    fields: { ...fields, cph_chkBRE1: 'yes' }, requestId: crypto.randomUUID()
+  }), /HAH_INVALID_FIELDS/);
+  assert.throws(() => dispatch('hah.extract', { fields, requestId: '-'.repeat(36) }), /HAH_INVALID_REQUEST/);
+  assert.throws(() => dispatch('hah.extract', {
+    fields: { ...fields, cph_txtID: '   ' }, requestId: crypto.randomUUID()
+  }), /HAH_IDENTITY_REQUIRED/);
+});
+
+test('HaH manual row initialization creates one DRAFT without overwriting existing rows', () => {
+  const sheet = fakeSheet('NHI在宅急症個案');
+  const { context } = server({ sheet, activeSheet: sheet });
+  context.hahSetupSheet();
+  sheet.state.activeRow = 2;
+  context.hahInitializeSelectedRow();
+  assert.match(sheet.state.cells[1][0], /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+  assert.equal(sheet.state.cells[1][1], 'DRAFT');
+  assert.throws(() => context.hahInitializeSelectedRow(), /未變更/);
+});
+
+test('HaH HTTP contract round-trips through signed receiver and synthetic sheet', async t => {
+  const { appsScriptBackend, createApp } = require('../gateway/patient-api.cjs');
+  const { context, props, state } = server();
+  props.NHI_GATEWAY_SIGNING_SECRET = 'synthetic-only-receiver-roundtrip-secret';
+  props.HAH_DATA_ENABLED = 'true';
+  context.hahSetupSheet();
+  const backend = appsScriptBackend({
+    signingSecret: props.NHI_GATEWAY_SIGNING_SECRET,
+    url: 'https://script.google.com/macros/s/synthetic-nhi/exec'
+  }, async (url, options) => Response.json(plain(context.doPost({
+    postData: { contents: options.body }
+  }))));
+  const token = 'synthetic-only-clinician-token-for-test';
+  const app = createApp({ token, hahEnabled: true }, backend).listen(0, '127.0.0.1');
+  await new Promise(resolve => app.once('listening', resolve));
+  t.after(() => new Promise(resolve => app.close(resolve)));
+  const post = (route, body) => fetch(`http://127.0.0.1:${app.address().port}/api/hah/${route}`, {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const fields = { cph_txtID: 'SYNTHETIC', cph_txtBirth_txt: '1990/01/01', cph_chkBRE1: '1' };
+  const payload = { fields, requestId: crypto.randomUUID() };
+  const result = await (await post('extract', payload)).json();
+  assert.equal(result.workflowStatus, 'DRAFT');
+  assert.deepEqual(await (await post('extract', payload)).json(), result);
+  assert.equal((await post('read', { recordId: result.recordId })).status, 409);
+  state.sheets.get('NHI在宅急症個案').getRange(2, 2).setValues([['PENDING']]);
+  assert.deepEqual(await (await post('read', { recordId: result.recordId })).json(),
+    { success: true, recordId: result.recordId, fields });
+});
 
 async function syntheticRows() {
   return plain(await parserContext().nhiReadWorkbook(arrayBuffer(buildSyntheticP8901B())));
@@ -186,7 +270,8 @@ test('importer and signed receiver live in their own bound project, not the LINE
   assert.match(bound('NhiImportDialog.html'), /\.importNhiHisExport\(\{ rows: pending \}\)/);
   const { context, state } = server();
   context.onOpen();
-  assert.deepEqual(state.menu.items, ['nhiSetupSheet', 'nhiOpenImport', 'nhiAddFollowUpFromSelection']);
+  assert.deepEqual(state.menu.items, ['nhiSetupSheet', 'nhiOpenImport', 'nhiAddFollowUpFromSelection',
+    'hahSetupSheet', 'hahInitializeSelectedRow']);
   for (const fn of state.menu.items) assert.equal(typeof context[fn], 'function');
   assert.doesNotMatch(phcep('.claspignore') + phcep('UI.gs'), /Nhi/);
   assert.ok(!fs.existsSync(path.join(__dirname, '../apps-script/NhiImport.gs')));

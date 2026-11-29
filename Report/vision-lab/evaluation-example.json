@@ -1,0 +1,57 @@
+{
+  "format": "PHCEP_REGION_EVALUATION_V1",
+  "model": {
+    "id": "TEST-fixture-NOT-INFERENCE",
+    "version": "fixture-1",
+    "preprocessingVersion": "fixture-1"
+  },
+  "developmentGroups": ["TEST-development-group"],
+  "images": [
+    {
+      "imageId": "TEST-positive",
+      "groupId": "TEST-held-out-group-1",
+      "dimensions": { "width": 800, "height": 320 },
+      "referenceReviewed": true,
+      "inferenceStatus": "success",
+      "reference": [
+        {
+          "id": "TEST-reference-vessel",
+          "kind": "vessel", "side": "right", "vessel": "CCA", "segment": "unspecified",
+          "box": { "x0": 100, "y0": 100, "x1": 660, "y1": 230 }
+        },
+        {
+          "id": "TEST-reference-plaque",
+          "kind": "plaque", "side": "right", "vessel": "CCA", "segment": "unspecified",
+          "box": { "x0": 370, "y0": 85, "x1": 475, "y1": 135 }
+        }
+      ],
+      "predictions": [
+        {
+          "id": "TEST-wrong-vessel",
+          "kind": "vessel", "side": "right", "vessel": "ICA", "segment": "unspecified",
+          "box": { "x0": 100, "y0": 100, "x1": 660, "y1": 230 }, "score": 0.9
+        },
+        {
+          "id": "TEST-detected-plaque",
+          "kind": "plaque", "side": "right", "vessel": "CCA", "segment": "unspecified",
+          "box": { "x0": 370, "y0": 85, "x1": 475, "y1": 135 }, "score": 0.8
+        }
+      ]
+    },
+    {
+      "imageId": "TEST-negative",
+      "groupId": "TEST-held-out-group-2",
+      "dimensions": { "width": 800, "height": 320 },
+      "referenceReviewed": true,
+      "inferenceStatus": "success",
+      "reference": [],
+      "predictions": [
+        {
+          "id": "TEST-false-plaque",
+          "kind": "plaque", "side": "left", "vessel": "ICA", "segment": "unspecified",
+          "box": { "x0": 100, "y0": 100, "x1": 150, "y1": 150 }, "score": 0.7
+        }
+      ]
+    }
+  ]
+}

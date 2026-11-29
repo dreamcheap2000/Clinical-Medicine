@@ -1,0 +1,22 @@
+:root { font-family: system-ui, sans-serif; color: #172b3b; background: #f2f5f8; }
+body { margin: 0; }
+main { max-width: 1100px; margin: auto; padding: 1rem; }
+section { background: white; border: 1px solid #a8bac8; border-radius: .5rem; padding: 1rem; margin: 1rem 0; }
+h1 { font-size: 1.7rem; }
+h2 { font-size: 1.2rem; }
+label { display: block; margin: .6rem 0; }
+input, select, textarea, button { font: inherit; box-sizing: border-box; }
+input:not([type=checkbox]), select, textarea { padding: .45rem; border: 1px solid #758997; border-radius: .2rem; max-width: 100%; }
+textarea { display: block; width: 100%; margin-top: .35rem; }
+button { background: #174d77; color: white; border: 0; padding: .6rem .8rem; margin: .3rem; border-radius: .25rem; cursor: pointer; }
+button:disabled { background: #627380; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #e09b00; outline-offset: 2px; }
+.toolbar { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+.toolbar > label { min-width: 0; max-width: 100%; flex: 1 1 16rem; }
+.toolbar input, .toolbar select { width: 100%; }
+.finding { display: grid; grid-template-columns: 2fr 1fr 2fr 2fr; gap: .6rem; border-top: 1px solid #d2dbe2; padding: .5rem 0; }
+.finding input, .finding select { width: 100%; }
+.warning { border-left: .4rem solid #a53a00; background: #fff0dc; padding: 1rem; }
+.review { border: 1px solid #a8bac8; padding: .7rem; margin: .7rem 0; overflow-wrap: anywhere; }
+#status { font-weight: 600; white-space: pre-wrap; }
+@media (max-width: 700px) { .finding { grid-template-columns: 1fr; } }

@@ -63,6 +63,35 @@ test('patient API is explicitly disabled without impacting LINE configuration', 
   assert.deepEqual(await response.json(), { success: false, error: 'PATIENT_API_DISABLED' });
 });
 
+test('HaH endpoints are separately gated and require authorization and exact requests', async t => {
+  const id = '12345678-1234-1234-1234-123456789abc';
+  let calls = 0;
+  const backend = {
+    hahRead: async recordId => { calls++; return { success: true, recordId,
+      fields: { cph_txtID: 'SYNTHETIC' } }; },
+    hahExtract: async () => { calls++; return { success: true, recordId: id, workflowStatus: 'DRAFT' }; }
+  };
+  const disabled = createApp({ token }, backend).listen(0, '127.0.0.1');
+  const enabled = createApp({ token, hahEnabled: true }, backend).listen(0, '127.0.0.1');
+  await Promise.all([disabled, enabled].map(server => new Promise(resolve => server.once('listening', resolve))));
+  t.after(() => Promise.all([disabled, enabled].map(server => new Promise(resolve => server.close(resolve)))));
+  const url = server => `http://127.0.0.1:${server.address().port}/api/hah/read`;
+  const post = (server, body, auth = token) => fetch(url(server), {
+    method: 'POST', headers: { Authorization: 'Bearer ' + auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  assert.equal((await post(disabled, { recordId: id })).status, 503);
+  assert.equal((await post(enabled, { recordId: id }, 'wrong')).status, 401);
+  assert.equal((await post(enabled, { recordId: id, extra: 1 })).status, 400);
+  assert.equal(calls, 0);
+  const response = await post(enabled, { recordId: id });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { success: true, recordId: id,
+    fields: { cph_txtID: 'SYNTHETIC' } });
+  assert.equal(calls, 1);
+});
+
 async function running(t, backend) {
   const server = createApp({ token }, backend).listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));

@@ -9,7 +9,8 @@ const SCRIPT_ID = '1CpdImaCVfjNxJvBnD4xrxf5j2zAKI0mzQS-ZXeQ0H2w3aNMBaDLgCeVD';
 const HELPER_SHA256 = 'eb69f5b41208f77302229e53f1598e7b54088eacfd3a343c0fd54df78db27af7';
 const SOURCES = [
   'Core.gs', 'Storage.gs', 'Embeddings.gs', 'Setup.gs', 'Forms.gs',
-  'UI.gs', 'Matcher.gs', 'Workflow.gs', 'ManualMigration.gs', 'appsscript.json',
+  'UI.gs', 'Matcher.gs', 'ReplyLibrary.gs', 'Workflow.gs', 'ManualMigration.gs',
+  'Screenshots.gs', 'ScreenshotInbox.html', 'appsscript.json',
 ];
 
 function requireCondition(condition, code) {
@@ -20,8 +21,8 @@ function project(directory) {
   const result = {};
   for (const name of fs.readdirSync(directory)) {
     if (name.startsWith('.')) continue;
-    requireCondition(name === 'appsscript.json' || /\.(gs|js)$/.test(name), 'UNEXPECTED_REMOTE_FILE');
-    const key = name.replace(/\.(gs|js)$/, '');
+    requireCondition(name === 'appsscript.json' || /\.(gs|js|html)$/.test(name), 'UNEXPECTED_REMOTE_FILE');
+    const key = name.replace(/\.(gs|js|html)$/, '');
     requireCondition(!Object.hasOwn(result, key), 'DUPLICATE_SOURCE_NAME');
     const text = fs.readFileSync(path.join(directory, name), 'utf8').replace(/\r\n/g, '\n');
     result[key] = name === 'appsscript.json' ? JSON.parse(text) : text;
@@ -31,7 +32,7 @@ function project(directory) {
 
 function prepare(source, backup, upload) {
   const remote = project(backup);
-  const allowed = new Set(SOURCES.map(name => name.replace(/\.gs$/, '')));
+  const allowed = new Set(SOURCES.map(name => name.replace(/\.(gs|html)$/, '')));
   allowed.add('test');
   requireCondition(Object.keys(remote).every(name => allowed.has(name)), 'UNREVIEWED_REMOTE_FILES');
   requireCondition(typeof remote.test === 'string', 'DIAGNOSTIC_HELPER_MISSING');

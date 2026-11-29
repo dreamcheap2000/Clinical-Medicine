@@ -3,6 +3,7 @@ function onOpen() {
     .addItem('🛠️ 初始化標題、表單與觸發器', 'setupPHCEP')
     .addItem('🔄 更新已核准 QA 知識庫向量（選用）', 'buildCuratedQAEmbeddings')
     .addItem('💡 重新整理選取列 QA 建議回覆選單（人工知識庫）', 'refreshSelectedRowSuggestions')
+    .addItem('📂 更新 LINE Drive 檔案庫', 'refreshPHCEPDriveLibrary')
     .addItem('📤 發送選取列問卷', 'sendSelectedQuestionnaire')
     .addItem('🩺 發送選取列每日健康問卷', 'sendSelectedVitalsQuestionnaire')
     .addItem('🆕 確認建立新的 CDR 邀請', 'sendNewSelectedCDRInvitation')
@@ -14,7 +15,20 @@ function onOpen() {
     .addItem('🧭 遷移版面（總覽／操作欄／收錄集合）', 'migratePHCEPLayout')
     .addItem('📊 重新整理總覽', 'refreshPHCEPOverview')
     .addItem('📚 發布已核准的收錄項目', 'publishApprovedCollections')
+    .addItem('📸 貼上截圖到 LINE 雲端資料夾', 'openScreenshotInbox')
     .addToUi();
+}
+
+function openScreenshotInbox() {
+  phcepAuthorizeScreenshot_();
+  SpreadsheetApp.getUi().showModalDialog(
+    HtmlService.createHtmlOutputFromFile('ScreenshotInbox').setWidth(900).setHeight(680),
+    '貼上截圖到 LINE'
+  );
+}
+
+function phcepAuthorizeScreenshot_() {
+  phcepAuthorizeClinician_();
 }
 
 function phcepAuthorizeClinician_(eventUser) {
@@ -65,12 +79,16 @@ function phcepLocateOperationRow_(sheet, identity) {
   return matches[0];
 }
 
-function phcepArchiveReply_(operation, eventKey) {
-  const history = phcepSpreadsheet_().getSheetByName('PHCEP回覆歷史');
+function phcepArchiveReply_(operation, eventKey, question) {
+  const ss = phcepSpreadsheet_();
+  const history = ss.getSheetByName('PHCEP回覆歷史');
   if (!history) throw new Error('Run setupPHCEP to provision protected reply history.');
+  phcepEnsureSheet_(ss, 'PHCEP回覆歷史', PHCEP_SCHEMAS_['PHCEP回覆歷史']);
   const ids = history.getLastRow() > 1 ? history.getRange(2, 1, history.getLastRow() - 1, 1).getValues() : [];
   if (!ids.some(function(value) { return String(value[0]) === operation.key; })) {
-    history.appendRow([phcepLiteral_(operation.key), phcepLiteral_(eventKey), new Date(), phcepLiteral_(operation.draft)]);
+    history.appendRow([phcepLiteral_(operation.key), phcepLiteral_(eventKey), new Date(), phcepLiteral_(operation.draft),
+      phcepLiteral_(question || ''), false, '']);
+    history.getRange(history.getLastRow(), 6).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
     SpreadsheetApp.flush();
   }
 }
@@ -93,7 +111,7 @@ function phcepShiftReplyHistory_(sheet, row, operation) {
 }
 
 function phcepCompleteReply_(sheet, row, operation, rawDraft, eventKey) {
-  phcepArchiveReply_(operation, eventKey);
+  phcepArchiveReply_(operation, eventKey, phcepReplyQuestion_(sheet, row));
   phcepShiftReplyHistory_(sheet, row, operation);
   sheet.getRange(row, 10).setValue(phcepLiteral_(operation.draft));
   if (String(sheet.getRange(row, 9).getValue() || '') === rawDraft) sheet.getRange(row, 9).clearContent();
@@ -316,6 +334,8 @@ function phcepHandleEdit(e) {
   if (sheet.getName() === PHCEP_OVERVIEW_SHEET_) return phcepHandleOverviewEdit_(e);
   if (sheet.getName() === PHCEP_COLLECTION_SHEET_) return phcepHandleCollectionEdit_(e);
   if (sheet.getName() === 'QA知識庫') return phcepHandleQAEdit_(e);
+  if (sheet.getName() === PHCEP_DRIVE_LIBRARY_) return phcepHandleDriveLibraryEdit_(e);
+  if (sheet.getName() === 'PHCEP回覆歷史') return phcepHandleHistoryCollectionEdit_(e);
   if (sheet.getName() !== 'LINE對話') return;
   if (range.getRow() < 2) return;
   return phcepWithLineEditLock_(e, function() {
@@ -380,6 +400,7 @@ function phcepHandleEdit(e) {
     const col = range.getColumn();
     if (col === 8) {
       const selected = String(range.getValue() || '').trim();
+      if (phcepHandleDriveSuggestion_(e, sheet, row, selected)) return;
       const qa = phcepManualQA_();
       const match = qa.find(function(item) { return item.reply === selected; });
       if (match) {
@@ -391,7 +412,17 @@ function phcepHandleEdit(e) {
       return;
     }
     if (col > 12) {
-      const layout = phcepLineLayout_(sheet);
+      if (col === phcepDriveSearchColumn_(sheet)) {
+        try {
+          phcepEditorEmail_(e);
+          phcepApplySuggestions_(sheet.getParent(), sheet, row, sheet.getRange(row, 6).getValue());
+          if (layout) phcepSetLineStatus_(sheet, row, layout, '✅ H 欄選單已依搜尋字更新（文字分數不是醫療適用性）。');
+        } catch (error) {
+          if (layout) phcepSetLineStatus_(sheet, row, layout, '❌ 搜尋未完成：請確認授權與 Drive檔案庫版面。');
+          sheet.getParent().toast('搜尋未完成，請確認授權與 Drive檔案庫版面。', 'PHCEP', 8);
+        }
+        return;
+      }
       if (layout && col >= layout.start && col < layout.historyStart) {
         return phcepHandleLineControlEdit_(e, sheet, row, col, layout);
       }

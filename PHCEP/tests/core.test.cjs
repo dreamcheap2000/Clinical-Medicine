@@ -297,6 +297,44 @@ test('nonmessage events are explicitly durably acknowledged with no inbox row', 
   assert.equal(state.sheets['PHCEP事件'].data.length, 2);
   assert.equal(state.sheets['PHCEP事件'].data[1][1], 'COMPLETE');
   assert.equal(state.sheets['LINE對話'].data.length, 1);
+  assert.equal(state.requests.length, 0);
+});
+
+test('follow, redelivery and unblock are ledger-only and never send a backend greeting', () => {
+  const { post, sign, state } = environment();
+  const follow = {
+    type: 'follow', webhookEventId: 'follow-first', replyToken: 'must-not-use',
+    source: { type: 'user', userId: recipient }, follow: { isUnblocked: false },
+    deliveryContext: { isRedelivery: false }
+  };
+  assert.equal(post(sign([follow])).ok, true);
+  assert.equal(post(sign([{ ...follow, deliveryContext: { isRedelivery: true } }])).ok, true);
+  assert.equal(post(sign([{ ...follow, webhookEventId: 'follow-unblock',
+    follow: { isUnblocked: true } }])).ok, true);
+  assert.equal(state.sheets['PHCEP事件'].data.length, 3);
+  assert.ok(state.sheets['PHCEP事件'].data.slice(1).every(row => row[1] === 'COMPLETE'));
+  assert.equal(state.sheets['LINE對話'].data.length, 1);
+  assert.equal(state.sheets['PHCEP寄件匣'].data.length, 1);
+  assert.equal(state.requests.length, 0);
+});
+
+test('reloading project source with existing follow records and empty verification events sends nothing', () => {
+  const { post, sign, state, context } = environment();
+  const follow = { type: 'follow', webhookEventId: 'existing-follow',
+    source: { type: 'user', userId: recipient } };
+  assert.equal(post(sign([follow])).ok, true);
+  const reloaded = vm.createContext({ ...context });
+  for (const name of fs.readdirSync(path.join(__dirname, '../apps-script')).filter(name => name.endsWith('.gs'))) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../apps-script', name), 'utf8'), reloaded);
+  }
+  for (const events of [[], [follow]]) {
+    const result = reloaded.doPost({ postData: { contents: JSON.stringify(sign(events)) } });
+    assert.equal(JSON.parse(result.content).ok, true);
+  }
+  assert.equal(state.sheets['PHCEP事件'].data.length, 2);
+  assert.equal(state.sheets['LINE對話'].data.length, 1);
+  assert.equal(state.sheets['PHCEP寄件匣'].data.length, 1);
+  assert.equal(state.requests.length, 0);
 });
 
 test('malicious or oversized message and event IDs fail closed', () => {

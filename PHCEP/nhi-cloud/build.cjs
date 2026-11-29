@@ -56,8 +56,10 @@ function build(origin) {
   const shared = path.join(__dirname, '..', 'nhi-sheet-script');
   for (const name of ['NhiSheet.gs', 'NhiImportDialog.html']) fs.copyFileSync(path.join(shared, name), path.join(receiver, name));
   let api = fs.readFileSync(path.join(shared, 'NhiPatientApi.gs'), 'utf8').replace(/\r\n/g, '\n');
-  api = replaceOnce(api, "!['patient.pending', 'patient.complete', 'patient.preview', 'patient.extract'].includes(envelope.action)",
+  api = replaceOnce(api, "!['patient.pending', 'patient.complete', 'patient.preview', 'patient.extract',\n          'hah.read', 'hah.extract'].includes(envelope.action)",
     "!['patient.pending', 'patient.complete', 'patient.preview', 'patient.extract', 'patient.health'].includes(envelope.action)");
+  api = replaceOnce(api, "return envelope.action.indexOf('hah.') === 0 ?\n        hahDispatch_(envelope.action, payload, secret) :\n        nhiApiDispatch_(envelope.action, payload, secret);",
+    'return nhiApiDispatch_(envelope.action, payload, secret);');
   api = replaceOnce(api, '  const rows = nhiApiRecords_(sheet);',
     `  if (action === 'patient.health') {
     const headers = sheet.getRange(1, 1, 1, NHI_HEADERS_.length).getValues()[0];

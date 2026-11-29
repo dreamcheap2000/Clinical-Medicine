@@ -100,7 +100,8 @@ function harness(t, options = {}) {
         }
         if (options.corruptSource) fs.appendFileSync(path.join(directory, 'Core.gs'), '\n// drift');
       } else {
-        for (const name of fs.readdirSync(source).filter(name => /\.(gs|json)$/.test(name) && !name.startsWith('.'))) {
+        for (const name of fs.readdirSync(source).filter(name => /\.(gs|html|json)$/.test(name) && !name.startsWith('.'))) {
+          if (options.legacyScreenshots && ['Screenshots.gs', 'ScreenshotInbox.html'].includes(name)) continue;
           fs.copyFileSync(path.join(source, name), path.join(directory, name));
         }
         fs.writeFileSync(path.join(directory, 'test.js'), helper + (options.changedHelper ? '\n' : ''));
@@ -116,6 +117,10 @@ function harness(t, options = {}) {
     if (args[0] === 'push') {
       uploaded = directory;
       assert.equal(fs.readFileSync(path.join(directory, 'test.js'), 'utf8'), helper);
+      assert.equal(fs.readFileSync(path.join(directory, 'ScreenshotInbox.html'), 'utf8'),
+        fs.readFileSync(path.join(source, 'ScreenshotInbox.html'), 'utf8'));
+      assert.equal(fs.readFileSync(path.join(directory, 'Screenshots.gs'), 'utf8'),
+        fs.readFileSync(path.join(source, 'Screenshots.gs'), 'utf8'));
       return '';
     }
     if (args[0] === 'redeploy') {
@@ -155,6 +160,14 @@ test('guards reject wrong branch, confirmation, target, or missing deployment be
     assert.throws(() => deploy({ ...h.env, ...change }, root, {}, h.clasp));
   }
   assert.equal(h.calls.length, 0);
+});
+
+test('deployment adds the screenshot server and HTML to a pre-screenshot project', t => {
+  const h = harness(t, { legacyScreenshots: true });
+  const report = {};
+  deploy(h.env, root, report, h.clasp);
+  assert.equal(report.status, 'deployed');
+  assert.equal(report.sourceUpload, 'verified');
 });
 
 for (const [option, error] of [

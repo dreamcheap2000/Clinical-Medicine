@@ -67,6 +67,7 @@ function environment(options = {}) {
     getNumRows() { return this.rows; }
     getNumColumns() { return this.cols; }
     getValues() {
+      this.sheet.readCalls = (this.sheet.readCalls || 0) + 1;
       return Array.from({ length: this.rows }, (_, r) =>
         Array.from({ length: this.cols }, (_, c) => {
           const value = this.sheet.data[this.row + r - 1]?.[this.col + c - 1] ?? '';
@@ -75,6 +76,7 @@ function environment(options = {}) {
     }
     getValue() { return this.getValues()[0][0]; }
     getRichTextValues() {
+      this.sheet.richReadCalls = (this.sheet.richReadCalls || 0) + 1;
       return Array.from({ length: this.rows }, (_, r) =>
         Array.from({ length: this.cols }, (_, c) => {
           const value = this.sheet.data[this.row + r - 1]?.[this.col + c - 1];
@@ -96,7 +98,24 @@ function environment(options = {}) {
     clearContent() { return this.setValues(Array.from({ length: this.rows }, () => Array(this.cols).fill(''))); }
     setRichTextValue(value) { return this.setValue(value); }
     getRichTextValue() { return this.getRichTextValues()[0][0]; }
+    getDataValidation() {
+      const rule = this.sheet.rules.get(`${this.row}:${this.col}`);
+      return rule ? { getCriteriaType: () => 'VALUE_IN_LIST', getCriteriaValues: () => [rule.values] } : null;
+    }
     setDataValidation(rule) { this.sheet.rules.set(`${this.row}:${this.col}`, rule); return this; }
+    setDataValidations(rules) {
+      assert.equal(rules.length, this.rows);
+      this.sheet.validationWrites = (this.sheet.validationWrites || 0) + 1;
+      rules.forEach((row, r) => {
+        assert.equal(row.length, this.cols);
+        row.forEach((rule, c) => {
+          const key = `${this.row + r}:${this.col + c}`;
+          if (rule) this.sheet.rules.set(key, rule);
+          else this.sheet.rules.delete(key);
+        });
+      });
+      return this;
+    }
     clearDataValidations() { this.sheet.rules.delete(`${this.row}:${this.col}`); return this; }
     setFontWeight(value) { this.sheet.headerWeight = value; return this; }
     setBackground(value) { this.sheet.headerBackground = value; return this; }
@@ -297,7 +316,8 @@ function environment(options = {}) {
       getActiveSpreadsheet: () => active,
       create: () => new Book('standalone-book'),
       openById: id => { assert.ok(books.has(id)); return books.get(id); },
-      newDataValidation: validation, flush() {}, ProtectionType: { SHEET: 'SHEET' }, getUi: () => ui,
+      newDataValidation: validation, flush() {}, ProtectionType: { SHEET: 'SHEET' },
+      DataValidationCriteria: { VALUE_IN_LIST: 'VALUE_IN_LIST' }, getUi: () => ui,
       newRichTextValue: () => richBuilder()
     },
     FormApp: {
@@ -351,7 +371,7 @@ function environment(options = {}) {
       return pushResult;
     }
   });
-  for (const file of ['Setup.gs', 'Forms.gs', 'UI.gs', 'Matcher.gs', 'Workflow.gs', 'ManualMigration.gs']) {
+  for (const file of ['Setup.gs', 'Forms.gs', 'UI.gs', 'Matcher.gs', 'Workflow.gs', 'ReplyLibrary.gs', 'ManualMigration.gs']) {
     vm.runInContext(fs.readFileSync(path.join(root, 'apps-script', file), 'utf8'), context, { filename: file });
   }
   return { context, properties, forms, books, folders, active, triggers, pushes, menuHandlers, ui,
@@ -581,7 +601,7 @@ test('fresh and repeat standalone/bound setup preserve data, grow capacity, prot
     assert.equal(env.formCount(), 2);
     assert.equal(cdr.items.length, count);
     assert.equal(line.getRange(2, 3).getValue(), USER);
-    assert.equal(line.columns, 24);
+    assert.equal(line.columns, 25);
     assert.deepEqual(book.getSheets().slice(0, 3).map(sheet => sheet.name), ['總覽', 'LINE對話', 'QA知識庫']);
     assert.equal(book.getSheetByName('QA知識庫').columns, 11);
     assert.equal(book.getSheetByName('PHCEP寄件匣').getRange(1, 8).getValue(), 'Created At');
@@ -994,16 +1014,315 @@ test('operator reconciliation replays actual form response by ID after invitatio
   assert.throws(() => env.context.reconcilePHCEPFormResponse('CDR', 'missing'), /not found/);
 });
 
+function mockReplyDrive(env) {
+  const iterator = values => {
+    let index = 0;
+    return { hasNext: () => index < values.length, next: () => values[index++] };
+  };
+  const folder = (id, name, parents = []) => ({
+    id, name, parents, files: [], children: [], trash: false,
+    getId() { return this.id; }, getName() { return this.name; },
+    isTrashed() { return this.trash; },
+    getFiles() { return iterator(this.files); }, getFolders() { return iterator(this.children); },
+    getParents() { return iterator(this.parents); }
+  });
+  const root = folder(env.context.PHCEP_REPLY_FOLDER_, 'LINE');
+  const child = folder('nested-group', '高血壓', [root]);
+  const nested = folder('deep-group', '衛教', [child]);
+  const foreign = folder('outside-line', 'Private');
+  root.children.push(child); child.children.push(nested);
+  const makeFile = (id, name, parent, mime = 'image/png') => {
+    const file = { id, name, parents: [parent], mime, trash: false,
+      getId() { return this.id; }, getName() { return this.name; }, getMimeType() { return this.mime; },
+      getUrl() { return 'https://drive.google.com/file/d/' + id + '/view'; },
+      getParents() { return iterator(this.parents); }, isTrashed() { return this.trash; }
+    };
+    parent.files.push(file);
+    return file;
+  };
+  const first = makeFile('file_hypertension_123', '高血壓衛教.png', nested);
+  const other = makeFile('file_diabetes_123456', '血糖紀錄.png', root);
+  makeFile('shortcut_external_123', 'external', root, 'application/vnd.google-apps.shortcut');
+  const files = [first, other];
+  const originalFolder = env.context.DriveApp.getFolderById;
+  env.context.DriveApp.getFolderById = id => id === root.id ? root : originalFolder(id);
+  env.context.DriveApp.getFileById = id => {
+    const value = files.find(file => file.id === id);
+    if (!value) throw new Error('inaccessible');
+    return value;
+  };
+  return { root, child, nested, foreign, first, other };
+}
+
+test('Drive catalogue is recursive, bounded, preserves recent usage and leaves the old index intact on scan failure', () => {
+  const env = setup();
+  const drive = mockReplyDrive(env);
+  const library = env.book().getSheetByName('Drive檔案庫');
+  assert.equal(env.context.refreshPHCEPDriveLibrary().files, 2);
+  let items = env.context.phcepDriveItems_(env.book());
+  assert.equal(items.find(item => item.id === drive.first.id).path, 'LINE/高血壓/衛教');
+  const index = library.data.findIndex(row => row[0] === drive.first.id) + 1;
+  library.getRange(index, 6, 1, 2).setValues([[new Date('2026-10-29'), 4]]);
+  drive.first.name = '=renamed.png';
+  env.context.refreshPHCEPDriveLibrary();
+  items = env.context.phcepDriveItems_(env.book());
+  assert.equal(items.find(item => item.id === drive.first.id).name, '=renamed.png');
+  assert.equal(items.find(item => item.id === drive.first.id).frequency, 4);
+  const before = JSON.stringify(library.data);
+  drive.nested.getFiles = () => { throw new Error('Drive denied'); };
+  assert.throws(() => env.context.refreshPHCEPDriveLibrary(), /Drive denied/);
+  assert.equal(JSON.stringify(library.data), before);
+  drive.nested.getFiles = () => ({ hasNext: () => true, next: () => ({
+    ...drive.first, getId: () => 'file_' + Math.random()
+  }) });
+  assert.throws(() => env.context.refreshPHCEPDriveLibrary(), /2000 files/);
+  assert.equal(JSON.stringify(library.data), before);
+  assert.equal(env.pushes.length, 0);
+});
+
+test('Drive dropdown ranks matching filenames, includes unrelated recent picks, deduplicates and never reads Drive during matching', () => {
+  const env = setup();
+  const drive = mockReplyDrive(env);
+  env.context.refreshPHCEPDriveLibrary();
+  const library = env.book().getSheetByName('Drive檔案庫');
+  const index = library.data.findIndex(row => row[0] === drive.other.id) + 1;
+  library.getRange(index, 6).setValue(new Date());
+  env.context.DriveApp.getFolderById = () => { throw new Error('unexpected Drive read'); };
+  env.context.DriveApp.getFileById = () => { throw new Error('unexpected Drive read'); };
+  const line = env.book().getSheetByName('LINE對話');
+  line.appendRow(['m', false, USER, '', '', '高血壓衛教', '', '', 'existing', '', 'event']);
+  const choices = Array.from(env.context.suggestRepliesForUserMessage('高血壓衛教', 2));
+  assert.match(choices[0], /高血壓衛教.*file_hypertension/);
+  assert.ok(choices.some(choice => /最近.*血糖紀錄/.test(choice)));
+  assert.equal(new Set(choices).size, choices.length);
+  assert.equal(choices.at(-2), env.context.PHCEP_DRIVE_BROWSE_);
+  assert.equal(line.getRange(2, 9).getValue(), 'existing');
+  assert.equal(env.pushes.length, 0);
+});
+
+test('initialization upgrades the existing cloud layout without replacing keywords, history questions, drafts or usage', () => {
+  const env = setup();
+  const drive = mockReplyDrive(env);
+  const library = env.book().getSheetByName('Drive檔案庫');
+  library.getRange(1, 9, 1, 2).clearContent();
+  library.appendRow([drive.first.id, 'old title', 'old group', drive.first.getUrl(), '血壓用藥\nfollowup', new Date('2026-10-29'), 7, new Date()]);
+  const line = env.book().getSheetByName('LINE對話');
+  line.appendRow(['m', false, USER, '', '', 'question', '', '', 'keep draft', '', 'event']);
+  const history = env.book().getSheetByName('PHCEP回覆歷史');
+  history.appendRow(['existing-op', 'event', new Date(), 'sent reply', 'original question', true, 'previous status']);
+  const oldHistory = JSON.stringify(history.data);
+  const result = env.context.initializePHCEPReplyLibrary();
+  assert.equal(result.files, 2);
+  assert.equal(result.messagesSent, 0);
+  assert.equal(JSON.stringify(history.data), oldHistory);
+  assert.equal(line.getRange(2, 9).getValue(), 'keep draft');
+  assert.equal(library.getRange(1, 9).getValue(), '加入草稿 (勾選)');
+  const preserved = env.context.phcepDriveItems_(env.book()).find(item => item.id === drive.first.id);
+  assert.equal(preserved.keywords, '血壓用藥\nfollowup');
+  assert.equal(preserved.frequency, 7);
+  const search = env.context.phcepDriveSearchColumn_(line);
+  line.getRange(2, search).setValue('followup'); editAs(env, line.getRange(2, search));
+  assert.match(line.rules.get('2:8').values[0], /100%.*file_hypertension/);
+  env.context.phcepArchiveReply_({ key: 'new-op', draft: 'new reply' }, 'event', 'saved question');
+  assert.equal(history.getRange(3, 5).getValue(), 'saved question');
+  assert.equal(history.rules.get('3:6').checkbox, true);
+  line.data.splice(1, 1);
+  history.getRange(3, 6).setValue(true); editAs(env, history.getRange(3, 6));
+  assert.equal(env.book().getSheetByName('收錄集合').getRange(2, 3).getValue(), 'saved question');
+  assert.equal(env.pushes.length, 0);
+});
+
+test('Drive selection appends clickable names/links, persists recency, prevents duplicate links and never auto-sends', () => {
+  const env = setup({ properties: { CLINICIAN_SEND_ON_EDIT: 'true' } });
+  const drive = mockReplyDrive(env);
+  env.context.refreshPHCEPDriveLibrary();
+  const library = env.book().getSheetByName('Drive檔案庫');
+  const index = library.data.findIndex(row => row[0] === drive.first.id) + 1;
+  library.getRange(index, 5).setValue('custom keywords');
+  const line = env.book().getSheetByName('LINE對話');
+  line.appendRow(['m', false, USER, '', '', '高血壓衛教', '', '', 'existing draft', '', 'event']);
+  let choice = env.context.suggestRepliesForUserMessage('高血壓衛教', 2)[0];
+  line.getRange(2, 8).setValue(choice); editAs(env, line.getRange(2, 8));
+  assert.match(line.getRange(2, 9).getValue(), /^existing draft\n\n高血壓衛教.png\nhttps:/);
+  assert.ok(line.getRange(2, 9).getRichTextValue().getRuns().some(run => run.getLinkUrl() === drive.first.getUrl()));
+  const saved = line.getRange(2, 9).getValue();
+  choice = env.context.suggestRepliesForUserMessage('高血壓衛教', 2)[0];
+  line.getRange(2, 8).setValue(choice); editAs(env, line.getRange(2, 8));
+  assert.equal(line.getRange(2, 9).getValue(), saved);
+  assert.match(line.getRange(2, COL.status).getValue(), /未重複加入/);
+  const remembered = env.context.phcepDriveItems_(env.book()).find(item => item.id === drive.first.id);
+  assert.equal(remembered.frequency, 1);
+  assert.equal(library.getRange(index, 5).getValue(), 'custom keywords');
+  assert.ok(remembered.recent > 0);
+  for (const bad of ['outside', 'trashed', 'anonymous']) {
+    drive.first.parents = bad === 'outside' ? [drive.foreign] : [drive.nested];
+    drive.first.trash = bad === 'trashed';
+    line.getRange(2, 8).setValue(choice);
+    if (bad === 'anonymous') env.context.phcepHandleEdit({ range: line.getRange(2, 8), triggerUid: env.triggers[0].getUniqueId() });
+    else editAs(env, line.getRange(2, 8));
+    assert.equal(line.getRange(2, 9).getValue(), saved);
+    assert.match(line.getRange(2, COL.status).getValue(), /選檔未完成/);
+  }
+  assert.equal(env.pushes.length, 0);
+});
+
+test('Drive relevance uses the same bounded importance/frequency bonus as QA without inflating the displayed match percentage', () => {
+  const env = setup();
+  const a = { id: 'file_low_123456789', name: '血壓衛教', path: 'LINE', frequency: 0, recent: 0 };
+  const b = { ...a, id: 'file_high_123456789', frequency: 1000 };
+  const qa = [{ importance: 5, reply: 'https://drive.google.com/file/d/' + b.id + '/view' }];
+  const choices = env.context.phcepDriveChoices_('血壓衛教', [a, b], qa);
+  assert.match(choices[0], /100%.*file_high/);
+  assert.match(choices[1], /100%.*file_low/);
+  const frequencyOnly = env.context.phcepDriveChoices_('血壓衛教', [a, b], []);
+  assert.match(frequencyOnly[0], /file_high/);
+  const importanceOnly = env.context.phcepDriveChoices_('血壓衛教', [a, { ...b, frequency: 0 }], qa);
+  assert.match(importanceOnly[0], /file_high/);
+  assert.equal(env.context.phcepMatchBonus_(5, 1e9), 0.08);
+  assert.equal(env.context.phcepMatchBonus_(99, 0), 0);
+  assert.equal(env.pushes.length, 0);
+});
+
+test('catalogue checkbox selection reads conversations in one batch regardless of inbox size and retains duplicate-identity guards', () => {
+  for (const size of [10, 500]) {
+    const env = setup();
+    const drive = mockReplyDrive(env);
+    env.context.refreshPHCEPDriveLibrary();
+    const line = env.book().getSheetByName('LINE對話');
+    const library = env.book().getSheetByName('Drive檔案庫');
+    for (let i = 0; i < size; i++) line.appendRow(['m' + i, false, USER, '', '', 'question', '', '', 'keep', '', 'event' + i]);
+    line.getRange(size + 1, 8).setValue(env.context.PHCEP_DRIVE_BROWSE_);
+    editAs(env, line.getRange(size + 1, 8));
+    const index = library.data.findIndex(row => row[0] === drive.first.id) + 1;
+    library.getRange(index, 9).setValue(true);
+    line.readCalls = 0; library.readCalls = 0;
+    editAs(env, library.getRange(index, 9));
+    assert.match(line.getRange(size + 1, 9).getValue(), /高血壓衛教.png/);
+    assert.ok(line.readCalls <= 10, `LINE reads=${line.readCalls} for ${size} conversations`);
+    assert.ok(library.readCalls <= 5, `catalogue reads=${library.readCalls}`);
+    assert.equal(env.pushes.length, 0);
+  }
+});
+
+test('refreshing all H choices uses one validation write, bounded bulk reads and preserves per-row searches and drafts', () => {
+  const env = setup();
+  mockReplyDrive(env); env.context.refreshPHCEPDriveLibrary();
+  const line = env.book().getSheetByName('LINE對話');
+  const search = env.context.phcepDriveSearchColumn_(line);
+  for (let i = 0; i < 200; i++) line.appendRow(['m' + i, false, USER, '', '', 'question', '', '', 'draft' + i, '', 'event' + i]);
+  line.getRange(2, search).setValue('高血壓衛教');
+  line.readCalls = 0; line.validationWrites = 0;
+  env.context.phcepRefreshReplyChoices_(env.book());
+  assert.equal(line.readCalls, 3);
+  assert.equal(line.validationWrites, 1);
+  assert.match(line.rules.get('2:8').values[0], /100%.*高血壓/);
+  assert.equal(line.getRange(201, 9).getValue(), 'draft199');
+  assert.equal(env.pushes.length, 0);
+});
+
+test('collected conversation snapshots batch history reads and preserve newest-first order and named rich links', () => {
+  const env = setup();
+  const line = env.book().getSheetByName('LINE對話');
+  const history = env.book().getSheetByName('PHCEP回覆歷史');
+  line.appendRow(['m', false, USER, '', '', 'question', '', '', 'draft', 'latest', 'event']);
+  for (let i = 0; i < 50; i++) {
+    history.appendRow(['op' + i, 'event', new Date(), '']);
+    history.getRange(i + 2, 4).setRichTextValue(richBuilder('reply' + i).setLinkUrl('https://example.org/reply/' + i).build());
+  }
+  const layout = env.context.phcepLineLayout_(line);
+  history.readCalls = 0; history.richReadCalls = 0; line.readCalls = 0; line.richReadCalls = 0;
+  const snapshot = env.context.phcepConversationSnapshot_(env.book(), line, 2, layout);
+  assert.equal(history.readCalls, 1);
+  assert.equal(history.richReadCalls, 1);
+  assert.equal(line.readCalls, 1);
+  assert.equal(line.richReadCalls, 1);
+  assert.ok(snapshot.reply.indexOf('reply49') < snapshot.reply.indexOf('reply48'));
+  assert.match(snapshot.reply, /https:\/\/example.org\/reply\/49/);
+  assert.match(snapshot.reply, /【草稿 \(未發送\)】\ndraft/);
+});
+
+test('no-menu Drive browser pins a stable target per verified editor and rejects target changes or duplicate conversations', () => {
+  const env = setup();
+  const drive = mockReplyDrive(env);
+  const line = env.book().getSheetByName('LINE對話');
+  const library = env.book().getSheetByName('Drive檔案庫');
+  line.appendRow(['m', false, USER, '', '', '高血壓', '', '', 'keep', '', 'event']);
+  line.getRange(2, 8).setValue(env.context.PHCEP_DRIVE_BROWSE_);
+  editAs(env, line.getRange(2, 8));
+  assert.equal(library.getRange(1, 12).getValue(), 'event');
+  assert.match(line.getRange(2, 8).getRichTextValue().getLinkUrl(), /#gid=/);
+  const index = library.data.findIndex(row => row[0] === drive.first.id) + 1;
+  library.getRange(index, 9).setValue(true);
+  editAs(env, library.getRange(index, 9), 'clinician@example.org');
+  assert.equal(line.getRange(2, 9).getValue(), 'keep');
+  library.getRange(index, 9).setValue(true); editAs(env, library.getRange(index, 9));
+  assert.match(line.getRange(2, 9).getValue(), /^keep\n\n/);
+  assert.equal(library.getRange(index, 9).getValue(), false);
+  line.data.splice(1, 0, ['new', false, USER, '', '', 'new question', '', '', 'untouched', '', 'new-event']);
+  library.getRange(index, 9).setValue(true); editAs(env, library.getRange(index, 9));
+  assert.equal(line.getRange(2, 9).getValue(), 'untouched');
+  line.appendRow(['duplicate', false, USER, '', '', 'other', '', '', 'other', '', 'event']);
+  library.getRange(index, 9).setValue(true); editAs(env, library.getRange(index, 9));
+  assert.match(library.getRange(index, 10).getValue(), /未完成/);
+  assert.equal(env.pushes.length, 0);
+});
+
+test('reply history checkboxes collect only the selected sent reply, idempotently and independently of whole-conversation collection', () => {
+  const env = setup();
+  const line = env.book().getSheetByName('LINE對話');
+  line.appendRow(['m', false, USER, '', '', 'question', '', '', 'unsent draft', 'latest reply', 'event']);
+  const history = env.book().getSheetByName('PHCEP回覆歷史');
+  history.appendRow(['op1', 'event', new Date(), 'first reply https://drive.google.com/file/d/file_123456789/view']);
+  history.appendRow(['op2', 'event', new Date(), 'second reply']);
+  history.getRange(2, 6, 2, 1).setValues([[true], [true]]);
+  editAs(env, history.getRange(2, 6, 2, 1));
+  const collections = env.book().getSheetByName('收錄集合');
+  assert.equal(collections.getLastRow(), 3);
+  assert.match(collections.getRange(2, 4).getValue(), /^first reply/);
+  assert.equal(collections.getRange(3, 4).getValue(), 'second reply');
+  assert.equal(collections.getRange(2, 2).getValue(), '待審核');
+  assert.equal(history.getRange(2, 6).getValue(), true);
+  collections.getRange(2, 2).setValue('已發布');
+  editAs(env, history.getRange(2, 6));
+  assert.equal(collections.getLastRow(), 3);
+  assert.equal(collections.getRange(2, 2).getValue(), '已發布');
+  history.getRange(2, 4).setValue('updated reply');
+  editAs(env, history.getRange(2, 6));
+  assert.equal(collections.getRange(2, 2).getValue(), '待審核');
+  line.getRange(2, COL.collect).setValue(true); editAs(env, line.getRange(2, COL.collect));
+  assert.equal(collections.getLastRow(), 4);
+  assert.equal(collections.getRange(2, 4).getValue(), 'updated reply');
+  assert.match(collections.getRange(4, 4).getValue(), /unsent draft/);
+  assert.equal(env.pushes.length, 0);
+});
+
+test('history collection rejects unverified editors, duplicate operations, absent sources and busy locks visibly', () => {
+  for (const bad of ['editor', 'duplicate', 'missing', 'busy']) {
+    const env = setup();
+    const line = env.book().getSheetByName('LINE對話');
+    line.appendRow(['m', false, USER, '', '', 'question', '', '', '', '', 'event']);
+    const history = env.book().getSheetByName('PHCEP回覆歷史');
+    history.appendRow(['op1', bad === 'missing' ? 'missing' : 'event', new Date(), 'reply', '', true]);
+    if (bad === 'duplicate') history.appendRow(['op1', 'event', new Date(), 'other']);
+    if (bad === 'busy') env.context.phcepWithLock_ = () => { throw new Error('BUSY'); };
+    editAs(env, history.getRange(2, 6), bad === 'editor' ? 'unknown@example.org' : OWNER);
+    assert.equal(history.getRange(2, 6).getValue(), false);
+    assert.match(history.getRange(2, 7).getValue(), /未收錄/);
+    assert.equal(env.book().getSheetByName('收錄集合').getLastRow(), 1);
+    assert.equal(env.pushes.length, 0);
+  }
+});
+
 test('empty QA is safe, local fuzzy matches rank relevant QA only, H fills safe draft and I defaults to no send', () => {
   const env = setup();
   const line = env.book().getSheetByName('LINE對話');
   line.appendRow(['message', false, USER, '', '', 'question']);
-  assert.equal(env.context.suggestRepliesForUserMessage('question', 2).length, 0);
+  assert.deepEqual(Array.from(env.context.suggestRepliesForUserMessage('question', 2)), [env.context.PHCEP_DRIVE_BROWSE_, env.context.PHCEP_DRIVE_REFRESH_]);
   const qa = env.book().getSheetByName('QA知識庫');
   qa.appendRow(['qa', '', 'question', '', '=safe draft']);
-  assert.deepEqual(Array.from(env.context.suggestRepliesForUserMessage('question', 2)), ['=safe draft']);
-  assert.deepEqual(Array.from(env.context.suggestRepliesForUserMessage('a similar question?', 2)), ['=safe draft']);
-  assert.equal(env.context.suggestRepliesForUserMessage('unrelated words', 2).length, 0);
+  assert.deepEqual(Array.from(env.context.suggestRepliesForUserMessage('question', 2)), ['=safe draft', env.context.PHCEP_DRIVE_BROWSE_, env.context.PHCEP_DRIVE_REFRESH_]);
+  assert.deepEqual(Array.from(env.context.suggestRepliesForUserMessage('a similar question?', 2)), ['=safe draft', env.context.PHCEP_DRIVE_BROWSE_, env.context.PHCEP_DRIVE_REFRESH_]);
+  assert.deepEqual(Array.from(env.context.suggestRepliesForUserMessage('unrelated words', 2)), [env.context.PHCEP_DRIVE_BROWSE_, env.context.PHCEP_DRIVE_REFRESH_]);
   env.context.suggestRepliesForUserMessage('question', 2);
   line.getRange(2, 8).setValue('=safe draft');
   env.context.phcepHandleEdit({ range: line.getRange(2, 8), triggerUid: env.triggers[0].getUniqueId() });
@@ -2128,7 +2447,7 @@ function assertManualProtocol(result) {
     'LOCK_UNAVAILABLE', 'READ_FAILED', 'MIGRATION_FAILED', 'SCHEMA_CONFLICT',
     'UNMANAGED_OVERVIEW', 'UNSUPPORTED_LINE_LAYOUT'].includes(result.blocker));
   const names = ['LINE對話', 'QA知識庫', 'PHCEP事件', 'PHCEP請求', 'PHCEP寄件匣', 'PHCEP邀請',
-    'PHCEP表單紀錄', 'PHCEP隔離', 'PHCEP回覆歷史', 'PHCEP臨床評分', '收錄集合', '總覽'];
+    'PHCEP表單紀錄', 'PHCEP隔離', 'PHCEP回覆歷史', 'Drive檔案庫', 'PHCEP臨床評分', '收錄集合', '總覽'];
   for (const inventory of [result.before, result.after]) {
     if (!inventory) continue;
     assert.deepEqual(Object.keys(inventory).sort(),
@@ -2324,7 +2643,7 @@ test('manual apply uses only locked layout migration; repeats preserve A:L, form
     assert.equal(result.changes.operations.state, 'completed');
     assert.equal(result.changes.operations.overviewRefreshed, true);
     assert.ok(result.changes.operations.schemaProtectionFormattingSheets.includes('總覽'));
-    assert.deepEqual(result.changes.operations.validationSheets, ['LINE對話', 'QA知識庫', '收錄集合']);
+    assert.deepEqual(result.changes.operations.validationSheets, ['LINE對話', 'QA知識庫', '收錄集合', 'PHCEP回覆歷史', 'Drive檔案庫']);
     // The overview timestamp/content was rewritten, but a metadata-only snapshot
     // cannot claim to know a content changed-sheet count.
     assert.deepEqual(result.changes.metadataChangedSheets, []);
@@ -2354,7 +2673,7 @@ test('manual apply creates missing layout and reports observed metadata separate
   assert.equal(result.after.line.historyStartColumn, 20);
   assert.equal(result.after.line.hiddenK, true);
   assert.equal(line.getRange(2, 25).getValue(), 'private-patient legacy value');
-  assert.equal(result.changes.metadataChangedSheetCount, 12);
+  assert.equal(result.changes.metadataChangedSheetCount, 13);
   assert.equal(calls.migrations, 1);
 });
 

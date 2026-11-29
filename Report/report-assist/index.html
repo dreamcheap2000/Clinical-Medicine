@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Evidence-linked reporting sandbox</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="core.js" defer></script>
+  <script src="import.js" defer></script>
+  <script src="feedback.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Evidence-linked reporting sandbox</h1>
+    <p class="warning"><strong>SYNTHETIC DATA ONLY.</strong> No patient identifiers, real reports, images or videos.
+      No PACS access, AI calls, automatic persistence or clinical signing. Reloading clears this tool's inputs.
+      Review history persists only if you explicitly export a file.
+      Test IDs and citation checks do not establish privacy or clinical correctness.</p>
+    <p>Review source findings once, generate a draft, then check every statement.
+      No default normal findings, diagnostic inference or historical-case reuse.</p>
+    <section aria-labelledby="source-title">
+      <h2 id="source-title">1. Enter synthetic evidence</h2>
+      <label><input id="synthetic" type="checkbox"> I confirm all entries are invented test data.</label>
+      <div class="toolbar">
+        <label>Test case ID <input id="case-id" value="TEST-demo" maxlength="65"></label>
+        <label>Examination <select id="exam"></select></label>
+        <button id="sample" type="button">Load invented example</button>
+        <button id="clear" type="button">Clear all inputs</button>
+      </div>
+      <p>Switching examination clears its findings and draft. Record side, site, segment, metric, unit and source explicitly.
+        Blank means not recorded, never normal. Source is a fictional locator, e.g. TEST-series-2 frame-5.</p>
+      <details>
+        <summary>Import a synthetic measurement table (duplex / NCS)</summary>
+        <p>This is a strict, normalized test CSV format, not a vendor/PACS connector.
+          No real device exports or patient data. Values and units are preserved without conversion or diagnosis.
+          Applying replaces all findings and clears the impression and previous draft.</p>
+        <button id="csv-example" type="button">Prepare invented CSV for selected exam</button>
+        <label>Synthetic measurement CSV<textarea id="csv" rows="7" maxlength="50000"></textarea></label>
+        <button id="preview-import" type="button">Validate and preview measurements</button>
+        <div id="import-preview"></div>
+        <label><input id="import-confirm" type="checkbox" disabled> I checked the test case, side, site, segment,
+          value, unit and source of every row, and confirm replacement of all existing findings and impression.</label>
+        <button id="apply-import" type="button" disabled>Replace findings with reviewed measurements</button>
+        <label>Applied original measurement records (read-only; cleared on source edit)
+          <textarea id="import-record" rows="4" readonly></textarea>
+        </label>
+      </details>
+      <div id="evidence"></div>
+      <button id="add" type="button">Add finding / measurement</button>
+      <label>Operator-entered impression (optional; no automatic diagnosis)
+        <textarea id="impression" rows="3" maxlength="3000"></textarea>
+      </label>
+      <button id="generate" type="button">Generate grounded draft</button>
+    </section>
+    <section aria-labelledby="ai-title">
+      <h2 id="ai-title">2. Optional AI wording experiment</h2>
+      <p>The tool makes no AI call. Generate a packet and use <strong>invented data only</strong> in an approved test service.
+        AI may invent or omit facts despite valid citations. Compare wording, numbers, units, laterality, negation and limitations to each cited source.</p>
+      <button id="packet" type="button">Prepare synthetic AI packet</button>
+      <label>Prompt packet (read-only)<textarea id="prompt" rows="6" readonly></textarea></label>
+      <button id="copy-prompt" type="button" disabled>Copy synthetic packet</button>
+      <label>AI response JSON<textarea id="candidate" rows="6" maxlength="220000" placeholder='{"sourceId":"TEST-...","sourceRevision":1,"sentences":[{"text":"...","evidenceIds":["F1"]}]}'></textarea></label>
+      <button id="validate-ai" type="button">Check citations and review wording</button>
+      <div id="reviews"></div>
+      <button id="use-ai" type="button" disabled>Use sentence-reviewed AI draft</button>
+    </section>
+    <section aria-labelledby="draft-title">
+      <h2 id="draft-title">3. Review and copy test draft</h2>
+      <label>Generated draft<textarea id="output" rows="14" maxlength="200000" readonly></textarea></label>
+      <label><input id="edit-draft" type="checkbox" disabled> Edit draft wording (retain the synthetic warning; every edit requires fresh complete-draft review).</label>
+      <label><input id="final-review" type="checkbox" disabled> I checked the complete synthetic draft against the source,
+        including impression, omissions, measurements, laterality and technical limitations.</label>
+      <button id="copy-draft" type="button" disabled>Copy reviewed synthetic draft</button>
+      <p>Copying does not sign or submit a report. Never paste this prototype's output into a real chart.</p>
+    </section>
+    <section aria-labelledby="feedback-title">
+      <h2 id="feedback-title">4. Save synthetic corrections for future evaluation</h2>
+      <p>These are self-entered test reviews, not authenticated clinical signatures or tamper-resistant audit.
+        Export to retain feedback across days; no automatic learning, model retraining or historical-case reuse occurs.</p>
+      <label>Test reviewer ID <input id="feedback-reviewer" value="TEST-reviewer" maxlength="65"></label>
+      <label>Reason for wording correction <input id="feedback-reason" maxlength="500"></label>
+      <button id="save-edit" type="button">Record reviewed wording correction</button>
+      <button id="export-feedback" type="button">Download synthetic review history</button>
+      <label>Restore a synthetic review-history JSON file (local read only)
+        <input id="feedback-file" type="file" accept=".json,application/json">
+      </label>
+      <p id="feedback-summary" role="status">No review history in memory.</p>
+      <p>Original evidence/draft, revisions and correction reasons are retained in the test archive.
+        Files can contain whatever you type; TEST IDs do not prevent patient information. Never use real data.
+        Clear all inputs also clears in-memory review history; export first if needed.</p>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p><a href="IMPLEMENTATION_GUIDE.md">Workstation steps and staged hospital development plan</a></p>
+  </main>
+</body>
+</html>

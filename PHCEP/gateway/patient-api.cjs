@@ -188,7 +188,9 @@ function appsScriptBackend(config, fetcher = fetch) {
     pending: () => call('patient.pending', {}),
     complete: rowId => call('patient.complete', { rowId }),
     preview: patient => call('patient.preview', { patient }),
-    extract: payload => call('patient.extract', payload)
+    extract: payload => call('patient.extract', payload),
+    hahRead: recordId => call('hah.read', { recordId }),
+    hahExtract: payload => call('hah.extract', payload)
   };
 }
 
@@ -303,6 +305,37 @@ function createApp(config, backend) {
     }
     next();
   });
+  for (const [path, method] of [['read', 'hahRead'], ['extract', 'hahExtract']]) {
+    app.post('/api/hah/' + path, express.json({ limit: '16kb', strict: true }), async (req, res) => {
+      if (!config.hahEnabled) throw new ApiError(503, 'HAH_DISABLED');
+      if (!req.is('application/json')) throw new ApiError(415, 'JSON_REQUIRED');
+      if (Object.keys(req.query).length || !req.body || Array.isArray(req.body))
+        throw new ApiError(400, 'HAH_INVALID_REQUEST');
+      const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (path === 'read') {
+        if (Object.keys(req.body).join() !== 'recordId' ||
+            typeof req.body.recordId !== 'string' || !idPattern.test(req.body.recordId))
+          throw new ApiError(400, 'HAH_INVALID_REQUEST');
+      } else if (Object.keys(req.body).sort().join() !== 'fields,requestId' ||
+          typeof req.body.requestId !== 'string' || !idPattern.test(req.body.requestId) ||
+          !req.body.fields || typeof req.body.fields !== 'object' || Array.isArray(req.body.fields)) {
+        throw new ApiError(400, 'HAH_INVALID_REQUEST');
+      }
+      if (typeof backend[method] !== 'function') throw new ApiError(503, 'LOCKED_WRITER_REQUIRED');
+      const result = await backend[method](path === 'read' ? req.body.recordId : req.body);
+      if (!result || result.success !== true || typeof result.recordId !== 'string' ||
+          !idPattern.test(result.recordId)) throw new ApiError(502, 'INVALID_HAH_RESPONSE');
+      if (path === 'read') {
+        if (result.recordId !== req.body.recordId || !result.fields ||
+            typeof result.fields !== 'object' || Array.isArray(result.fields))
+          throw new ApiError(502, 'INVALID_HAH_RESPONSE');
+        res.json({ success: true, recordId: result.recordId, fields: result.fields });
+      } else {
+        if (result.workflowStatus !== 'DRAFT') throw new ApiError(502, 'INVALID_HAH_RESPONSE');
+        res.json({ success: true, recordId: result.recordId, workflowStatus: 'DRAFT' });
+      }
+    });
+  }
   app.get('/api/pending', async (req, res) => {
     if (Object.keys(req.query).length) throw new ApiError(400, 'INVALID_QUERY');
     res.json(validateResult(await backend.pending(), true));

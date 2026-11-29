@@ -7,7 +7,8 @@ const PHCEP_SCHEMAS_ = {
   'PHCEP邀請': ['Nonce', 'LINE ID', 'Source Type', 'Form ID', 'Expires At', 'Used Response ID'],
   'PHCEP表單紀錄': ['Response ID', 'Correlation Nonce', 'Source Type', 'Timestamp', 'LINE ID', 'Answers JSON'],
   'PHCEP隔離': ['Response ID', 'Form ID', 'Timestamp', 'Reason'],
-  'PHCEP回覆歷史': ['Operation ID', 'Event Key', 'Timestamp', 'Draft'],
+  'PHCEP回覆歷史': ['Operation ID', 'Event Key', 'Timestamp', 'Draft', '問題 (原訊息)', '收錄 (勾選)', '操作結果'],
+  'Drive檔案庫': ['File ID', '檔名', '群組', '連結', '關鍵字 (可編輯)', '最近選用', '選用次數', '索引時間', '加入草稿 (勾選)', '操作結果'],
   'PHCEP臨床評分': ['Response ID', '記憶力', '定向感', '判斷與解決問題', '社區事務', '家庭與嗜好', '個人照料', 'CDR（人工）'],
   '收錄集合': ['Collection Key', '狀態', '問題 (病患訊息)', '回覆', '來源', '已發送', '重要性 (1-5，選填)', 'Event Key', 'Message ID', '列參考', '收錄時間', '收錄者', '審核備註', 'QA ID']
 };

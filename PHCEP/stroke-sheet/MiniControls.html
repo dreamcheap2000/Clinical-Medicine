@@ -1,0 +1,17 @@
+  <section class="card" id="strokeMiniPrototype">
+    <h2>合成資料測試：儲存到此試算表</h2>
+    <p class="alert-warn"><strong>僅限合成測試資料，禁止真實病患資料及影像。</strong>所有試算表編輯者可讀寫所有個案；不會自動通知，緊急聯絡須依正式電話流程。</p>
+    <div class="field-grid">
+      <div class="field"><label for="miniActor">測試操作者（自填，未驗證）</label><input id="miniActor" maxlength="80"></div>
+      <div class="field"><label for="miniBranch">測試分院（自填，未驗證）</label><input id="miniBranch" maxlength="80"></div>
+      <div class="field"><label for="miniCase">測試個案</label><select id="miniCase"><option value="">建立新個案</option></select></div>
+    </div>
+    <label><input type="checkbox" id="miniSynthetic"> 我確認所有表單內容都是合成測試資料。</label>
+    <div class="inline-list">
+      <button type="button" id="miniRefresh">重新整理個案</button>
+      <button type="button" id="miniSave" disabled>儲存目前表單快照</button>
+      <button type="button" id="miniDiscard" hidden>放棄待重試快照</button>
+    </div>
+    <p class="tiny">請先檢視所有分頁；預設值不等於已評估，未勾選不等於臨床上沒有。若結果不明，先檢查 Sheet 歷史，再用同一快照重試。</p>
+    <p id="miniMessage" role="status" aria-live="polite"></p>
+  </section>

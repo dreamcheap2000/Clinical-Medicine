@@ -166,7 +166,7 @@
     </header>
 
     <div class="stage-banner" role="note">
-      <div><strong>安全與整合邊界：</strong>此版本僅在目前瀏覽器中計算，不連線 HIS／PACS，不寫入 PHCEP Sheet，也不透過 Render 或 LINE 傳送急性個案。</div>
+      <div><strong>安全與整合邊界：</strong>預設僅在目前瀏覽器中計算；另有明確啟用、僅限合成資料的獨立測試 Sheet 功能。不連線 HIS／PACS，不寫入正式 PHCEP Sheet，也不透過 Render 或 LINE 傳送急性個案。</div>
       <div>姓名、身分證號、病歷號、完整報告、影像、電話與其他可識別資訊不得透過 LINE 發送。臨床啟動仍使用院方核准之電話、簡訊／尋呼或醫院通訊系統。</div>
     </div>
 
@@ -865,6 +865,32 @@
     </section>
   </div>
 
+  <section class="card" id="strokeSheetPrototype">
+    <details>
+      <summary>合成資料測試：Google Sheet 一鍵儲存</summary>
+      <p class="alert-warn"><strong>僅供合成資料測試，禁止真實病患資料及影像。</strong>不會通知任何人；急症聯絡須依正式電話流程。Google 授權可能允許此應用程式存取帳號中的所有試算表。</p>
+      <div class="field-grid">
+        <div class="field"><label for="strokeClientId">Google OAuth 網頁用戶端 ID</label><input id="strokeClientId" autocomplete="off" /></div>
+        <div class="field"><label for="strokeDeploymentId">測試 Apps Script API 部署 ID</label><input id="strokeDeploymentId" autocomplete="off" /></div>
+        <div class="field"><label for="strokeActor">測試操作者（自填）</label><input id="strokeActor" maxlength="80" /></div>
+        <div class="field"><label for="strokeBranch">測試分院（自填）</label><input id="strokeBranch" maxlength="80" /></div>
+      </div>
+      <label><input id="strokeSynthetic" type="checkbox" /> 我確認目前所有表單內容都是合成測試資料。</label>
+      <div class="inline-list">
+        <button type="button" id="strokeLoadGoogle">載入 Google 登入</button>
+        <button type="button" id="strokeSignIn" disabled>Google 登入</button>
+        <button type="button" id="strokeRefreshCases" disabled>重新整理測試個案</button>
+        <button type="button" id="strokeDisconnect">清除登入</button>
+      </div>
+      <div class="field"><label for="strokeCase">測試個案</label><select id="strokeCase"><option value="">建立新個案</option></select></div>
+      <div class="inline-list">
+        <button type="button" id="strokeSaveSnapshot" disabled>儲存目前表單快照</button>
+        <button type="button" id="strokeDiscardPending" hidden>放棄待重試快照</button>
+      </div>
+      <p class="tiny">請先檢視表單。儲存會包含各分頁的輸入、預設選項及勾選狀態；未勾選不代表臨床上沒有。若儲存結果不明，先到試算表確認，再用同一待重試快照重試。</p>
+      <p id="strokeSheetMessage" role="status" aria-live="polite"></p>
+    </details>
+  </section>
   <button id="copyBtn" class="copy-fab">複製所有分頁內容</button>
 
   <script src="./stroke-coordination.js"></script>
@@ -2028,6 +2054,7 @@
     initTabs();
 
     qa('input:not([data-required]):not([data-contra]):not(.special-check), select').forEach((element) => {
+      if (element.closest('#strokeSheetPrototype, #strokeMiniPrototype')) return;
       element.addEventListener('change', updateAll);
       element.addEventListener('input', updateAll);
     });
@@ -2080,5 +2107,6 @@
 
     updateAll();
   </script>
+  <script src="./stroke-sheet-client.js"></script>
 </body>
 </html>

@@ -35,7 +35,8 @@ function doPost(e) {
         Math.abs(Date.now() - envelope.timestamp) > 120000 ||
         typeof envelope.nonce !== 'string' || !/^[a-zA-Z0-9-]{20,80}$/.test(envelope.nonce) ||
         typeof envelope.rawBody !== 'string' ||
-        !['patient.pending', 'patient.complete', 'patient.preview', 'patient.extract'].includes(envelope.action)) {
+        !['patient.pending', 'patient.complete', 'patient.preview', 'patient.extract',
+          'hah.read', 'hah.extract'].includes(envelope.action)) {
       nhiApiError_(400, 'INVALID_ENVELOPE');
     }
     const canonical = '1\n' + envelope.action + '\n' + envelope.timestamp + '\n' +
@@ -49,7 +50,9 @@ function doPost(e) {
       const key = 'nhi-api-' + envelope.nonce;
       if (cache.get(key)) nhiApiError_(409, 'REPLAY_REJECTED');
       cache.put(key, '1', 300);
-      return nhiApiDispatch_(envelope.action, payload, secret);
+      return envelope.action.indexOf('hah.') === 0 ?
+        hahDispatch_(envelope.action, payload, secret) :
+        nhiApiDispatch_(envelope.action, payload, secret);
     });
   } catch (error) {
     const code = error.apiStatus ? error.message :

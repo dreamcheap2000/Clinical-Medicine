@@ -38,6 +38,13 @@ function configuration(env = process.env) {
     try { config.patientConfig = require('./patient-api.cjs').configuration(env); }
     catch { throw new Error('Patient API configuration invalid; check patient environment variables'); }
   }
+  if (env.HAH_API_ENABLED && !['true', 'false'].includes(env.HAH_API_ENABLED))
+    throw new Error('HAH_API_ENABLED must be true or false');
+  if (env.HAH_API_ENABLED === 'true') {
+    if (!config.patientConfig || config.patientConfig.mode !== 'APPS_SCRIPT')
+      throw new Error('HAH requires the enabled Apps Script patient backend');
+    config.patientConfig.hahEnabled = true;
+  }
   return config;
 }
 

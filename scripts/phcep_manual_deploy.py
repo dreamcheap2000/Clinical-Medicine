@@ -16,10 +16,10 @@ SOURCE = ROOT / "PHCEP" / "apps-script"
 FUNCTION = "phcepManualLayoutMigration"
 SCOPE = "https://www.googleapis.com/auth/"
 FILES = ("Core", "Embeddings", "Forms", "Matcher", "Setup", "Storage", "UI",
-         "Workflow", "ManualMigration")
+         "Workflow", "ManualMigration", "Screenshots", "ReplyLibrary")
 SHEETS = ("LINE對話", "QA知識庫", "PHCEP事件", "PHCEP請求", "PHCEP寄件匣",
           "PHCEP邀請", "PHCEP表單紀錄", "PHCEP隔離", "PHCEP回覆歷史", "PHCEP臨床評分",
-          "收錄集合", "總覽")
+          "收錄集合", "Drive檔案庫", "總覽")
 REMOTE_BLOCKERS = {
     "INVALID_REQUEST", "TARGET_MISMATCH", "CONFIGURATION_MISMATCH", "UNAUTHORIZED",
     "LOCK_UNAVAILABLE", "READ_FAILED", "MIGRATION_FAILED", "UNMANAGED_OVERVIEW",
@@ -93,9 +93,11 @@ def http(method, url, token=None, payload=None, form=False):
 
 def local_content():
     files = [{"name": name, "type": "SERVER_JS",
-              "source": (SOURCE / (name + ".gs")).read_text()} for name in FILES]
+              "source": (SOURCE / (name + ".gs")).read_text(encoding="utf-8")} for name in FILES]
+    files.append({"name": "ScreenshotInbox", "type": "HTML",
+                  "source": (SOURCE / "ScreenshotInbox.html").read_text(encoding="utf-8")})
     files.append({"name": "appsscript", "type": "JSON",
-                  "source": (SOURCE / "appsscript.json").read_text()})
+                  "source": (SOURCE / "appsscript.json").read_text(encoding="utf-8")})
     return files
 
 
@@ -341,7 +343,7 @@ def run(env, api=http):
 
 def write_report(report, output, summary):
     content = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
-    Path(output).write_text(content)
+    Path(output).write_text(content, encoding="utf-8")
     os.chmod(output, 0o600)
     if summary:
         with open(summary, "a", encoding="utf-8") as handle:

@@ -138,6 +138,7 @@ function phcepAcceptEvent_(ss, event) {
     SpreadsheetApp.flush();
   }
   if (event.type !== 'message') {
+    // OA Manager owns greetings; follow/unblock/redelivery must never send from this webhook.
     journal.getRange(journalRow, 2, 1, 3).setValues([['COMPLETE', '', new Date()]]);
     SpreadsheetApp.flush();
     return;

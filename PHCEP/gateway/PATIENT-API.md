@@ -33,6 +33,12 @@ Render `/api/preview` and `/api/extract` → signed, locked NHI Apps Script → 
 top-of-sheet DRAFT row. Only the server-to-server signing secret authenticates the
 Apps Script transport; it is never sent to Tampermonkey.
 
+The separately gated HaH prototype uses the same Apps Script patient receiver
+and a separate worksheet. See [HaH installation, safety and API contract](../nhi-sheet-script/HaH-README.md).
+An opt-in [workstation-local bridge pilot](../local-patient/README.md) avoids
+routing patient requests through Render but still uses Google Apps Script and
+requires independent institutional review.
+
 ## B. Render Express implementation and deployment
 
 Files:
