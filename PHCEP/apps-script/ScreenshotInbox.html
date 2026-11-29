@@ -223,6 +223,17 @@
     <button id="copySelected" type="button" disabled>複製勾選素材</button>
     <span id="count"></span>
   </div>
+  <fieldset id="lineDraftPanel" hidden>
+    <legend>加入 PHCEP LINE 對話草稿（不會發送）</legend>
+    <div class="row">
+      <label for="lineTarget">目標對話</label>
+      <select id="lineTarget"><option value="">請選取 LINE 對話</option></select>
+      <button id="lineRefresh" type="button">重新整理目標</button>
+      <button id="lineQueue" type="button" disabled>加入 I 欄草稿</button>
+    </div>
+    <p class="hint">先另存素材並勾選「加入 LINE 草稿」。只附加檔名與 Drive 連結至試算表 I 欄；臨床人員仍須檢查並在既有工作流程確認發送。</p>
+    <p id="lineDraftStatus" role="status" aria-live="polite"></p>
+  </fieldset>
   <p id="status" role="status" aria-live="polite">正在載入 LINE 資料夾…</p>
   <fieldset id="aiPanel" hidden>
     <legend>AI 修改</legend>
@@ -317,6 +328,7 @@
     const folders = [{ id: '', name: 'LINE' }];
     let conversationTurns = 0;
     let omittedHistory = 0;
+    let lineTargetsEnabled = false;
     function recentHistory(messages) {
       let start = messages.length;
       let size = 0;
@@ -381,6 +393,8 @@
         item.saveChoice.disabled = busy || item.state !== 'pending';
         item.copyChoice.disabled = busy;
         item.folderSelect.disabled = busy || item.state !== 'pending';
+        item.lineChoice.disabled = busy || item.state !== 'saved';
+        item.lineLabel.hidden = !lineTargetsEnabled;
         item.remove.disabled = busy;
         item.rename.hidden = item.state !== 'saved';
         item.rename.disabled = busy || item.state !== 'saved' || item.input.value.trim() === item.savedName;
@@ -398,6 +412,17 @@
       $('aiApply').disabled = busy || (!lastAnswer && !lastImage);
       ['driveOpen', 'driveSearch', 'driveRefresh', 'driveMore', 'driveQuery', 'addText', 'sourceURL', 'urlImport', 'applyFolder', 'includeHistory', 'allAI', 'allCopy', 'allSave'].forEach(id => { $(id).disabled = blocked; });
       $('copySelected').disabled = blocked || !items.some(item => item.copyChoice.checked);
+      $('lineTarget').disabled = blocked || !lineTargetsEnabled;
+      $('lineRefresh').disabled = blocked || !lineTargetsEnabled;
+      const lineFileCount = items.filter(item =>
+        item.state === 'saved' && item.lineChoice.checked && item.fileId).length;
+      $('lineQueue').disabled = blocked || !lineTargetsEnabled || !$('lineTarget').value ||
+        lineFileCount < 1 || lineFileCount > 5;
+      $('lineDraftStatus').textContent = lineFileCount > 5 ?
+        '一次最多加入 5 個檔案；請減少勾選。' : $('lineDraftStatus').textContent;
+      if (lineFileCount <= 5 && /^一次最多加入/.test($('lineDraftStatus').textContent)) {
+        $('lineDraftStatus').textContent = '已可加入 LINE 草稿；仍不會發送。';
+      }
       if (workspace) workspace.update();
       $('aiReset').disabled = busy;
       $('aiCopy').disabled = busy || !lastAnswer;
@@ -467,11 +492,17 @@
       const saveChoice = document.createElement('input'); saveChoice.type = 'checkbox'; saveChoice.checked = true;
       saveChoice.setAttribute('aria-label', `另存素材 ${sequence}`);
       const copyChoice = document.createElement('input'); copyChoice.type = 'checkbox'; copyChoice.checked = false;
+      const lineChoice = document.createElement('input'); lineChoice.type = 'checkbox'; lineChoice.checked = false;
+      lineChoice.setAttribute('aria-label', `加入 LINE 草稿 ${sequence}`);
       const choices = [[aiChoice, ' AI'], [saveChoice, ' 另存'], [copyChoice, ' 複製']].map(([choice, text]) => {
         const label = document.createElement('label'); label.append(choice, document.createTextNode(text));
         choice.addEventListener('change', updateControls); return label;
       });
       choices[0].hidden = !aiConfig;
+      const lineLabel = document.createElement('label');
+      lineLabel.hidden = !lineTargetsEnabled;
+      lineLabel.append(lineChoice, document.createTextNode(' 加入 LINE 草稿'));
+      lineChoice.addEventListener('change', updateControls);
       const folderLabel = document.createElement('label'); folderLabel.textContent = ' 資料夾 ';
       const folderSelect = document.createElement('select'); folderSelect.setAttribute('aria-label', `素材 ${sequence} 目的資料夾`);
       folders.forEach(folder => {
@@ -516,7 +547,7 @@
         });
         details.append(formatLabel, textInput);
       }
-      details.append(rename);
+      details.append(lineLabel, rename);
       const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '移除';
       remove.setAttribute('aria-label', `移除素材 ${sequence}`);
       remove.addEventListener('click', () => {
@@ -524,7 +555,9 @@
         items.splice(items.indexOf(item), 1); li.remove(); updateControls();
         if (workspace) workspace.remove(item);
       });
-      Object.assign(item, { input, hint, remove, aiChoice, saveChoice, copyChoice, folderSelect, textInput, formatSelect, rename });
+      Object.assign(item, { input, hint, remove, aiChoice, saveChoice, copyChoice, lineChoice, lineLabel,
+        folderSelect, textInput, formatSelect, rename });
+      item.lineChoice.disabled = item.state !== 'saved';
       li.append(enlarge, details, remove); $('items').append(li); items.push(item); updateControls();
       if (workspace) workspace.add(item);
       return item;
@@ -1075,6 +1108,43 @@
     });
     $('mode').addEventListener('change', groupMode);
     $('save').addEventListener('click', save);
+    async function refreshLineTargets() {
+      if (!lineTargetsEnabled || busy) return;
+      try {
+        const result = await rpc('getPHCEPScreenshotLineTargets');
+        $('lineTarget').replaceChildren(new Option('請選取 LINE 對話', ''));
+        result.targets.forEach(target => $('lineTarget').add(new Option(target.label, target.id)));
+        $('lineDraftStatus').textContent = result.targets.length ?
+          `可加入 ${result.targets.length} 個最近對話；未發送。` :
+          '目前沒有可選的 LINE 對話。';
+      } catch (error) {
+        $('lineDraftStatus').textContent = `無法載入 LINE 對話：${error.message || error}`;
+      } finally {
+        updateControls();
+      }
+    }
+    $('lineRefresh').addEventListener('click', refreshLineTargets);
+    $('lineTarget').addEventListener('change', updateControls);
+    $('lineQueue').addEventListener('click', async () => {
+      const fileIds = [...new Set(items.filter(item =>
+        item.state === 'saved' && item.lineChoice.checked && item.fileId).map(item => item.fileId))];
+      if (!$('lineTarget').value || !fileIds.length || fileIds.length > 5 || busy) {
+        $('lineDraftStatus').textContent = '請選取 1–5 個已另存檔案與一個 LINE 對話；未發送。';
+        return;
+      }
+      busy = true; updateControls();
+      try {
+        const result = await rpc('queueScreenshotLineDraft', {
+          targetId: $('lineTarget').value, fileIds
+        });
+        items.forEach(item => { item.lineChoice.checked = false; });
+        $('lineDraftStatus').textContent = result.message + ' 請回 PHCEP 試算表檢查 I 欄並明確確認後再送。';
+      } catch (error) {
+        $('lineDraftStatus').textContent = `未加入 LINE 草稿：${error.message || error}。未發送。`;
+      } finally {
+        busy = false; updateControls();
+      }
+    });
     $('createGroup').addEventListener('click', async () => {
       const name = $('newGroup').value.trim();
       if (!name) { status('請填寫群組名稱。', true); $('newGroup').focus(); return; }
@@ -1127,6 +1197,12 @@
       $('folderLink').href = result.url;
       maxBytes = result.maxBytes;
       aiConfig = result.ai || null;
+      lineTargetsEnabled = !!(result.line && result.line.enabled);
+      $('lineDraftPanel').hidden = !lineTargetsEnabled;
+      if (lineTargetsEnabled) {
+        result.line.targets.forEach(target => $('lineTarget').add(new Option(target.label, target.id)));
+        items.forEach(item => { item.lineChoice.disabled = item.state !== 'saved'; });
+      }
       $('driveOpen').hidden = !aiConfig;
       $('urlRow').hidden = !aiConfig;
       $('addText').hidden = !aiConfig;

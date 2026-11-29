@@ -1,0 +1,213 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-11-30",
+  "title": "PHCEP Portal",
+  "securityNotice": "This public portal is a module directory only. The role preview does not authenticate users or grant access. Do not enter patient, contact, credential, payment, radar, video or community data here.",
+  "roles": [
+    {
+      "id": "hcp",
+      "label": "醫療照護人員",
+      "shortLabel": "HCP",
+      "description": "已驗證身分的醫師、護理、治療師、放射、轉運與受控管理角色。",
+      "futurePermissions": [
+        "View assigned patients and approved clinical workflows",
+        "Queue reviewed content for LINE through the canonical PHCEP Sheet",
+        "Review and publish approved care-team content",
+        "Use hospital telemedicine and edge-AI modules after approval"
+      ]
+    },
+    {
+      "id": "patient",
+      "label": "病人",
+      "shortLabel": "Patient",
+      "description": "只在內部、受同意與身分驗證的服務查看自己的內容。",
+      "futurePermissions": [
+        "View own education, care tasks and approved messages",
+        "Grant or revoke family/carer relationships",
+        "Join own telemedicine session and review own allowed records",
+        "Complete approved hosted payment without exposing card data to PHCEP"
+      ]
+    },
+    {
+      "id": "family",
+      "label": "家屬",
+      "shortLabel": "Family",
+      "description": "經病人或院方核准代理的一位或多位病人資料範圍。",
+      "futurePermissions": [
+        "Read only invitation-scoped education and approved updates",
+        "Join approved proxy telemedicine and care-team communication",
+        "Cannot view unrelated patients or make clinical decisions",
+        "Cannot bypass patient consent or HCP approval"
+      ]
+    },
+    {
+      "id": "carer",
+      "label": "照顧者",
+      "shortLabel": "Carer",
+      "description": "受分派的居家、長照或協助照護任務與有限訊息。",
+      "futurePermissions": [
+        "View assigned care tasks, education and allowed contact content",
+        "Submit observations only through approved structured forms",
+        "No access to unrelated clinical history, billing secrets or staff administration",
+        "Relationship and scope can be revoked independently"
+      ]
+    }
+  ],
+  "categories": [
+    { "id": "today", "label": "現在可用" },
+    { "id": "communication", "label": "溝通與協作" },
+    { "id": "clinical", "label": "臨床工具" },
+    { "id": "integration", "label": "院方整合" },
+    { "id": "future", "label": "下一階段" }
+  ],
+  "modules": [
+    {
+      "id": "education",
+      "category": "today",
+      "icon": "📚",
+      "title": "衛教與參考資源",
+      "description": "公開衛教、藥品、支付、特材及 TW Core 參考。",
+      "stage": "portal-live",
+      "allowedRoles": ["hcp", "patient", "family", "carer"],
+      "action": { "type": "tab", "target": "edu" },
+      "dataClass": "public"
+    },
+    {
+      "id": "screenshot-line",
+      "category": "communication",
+      "icon": "🖼️",
+      "title": "截圖 → LINE 草稿",
+      "description": "在核准的 PHCEP Sheet 工作區另存截圖，選擇對話後加入 I 欄草稿；不會自動發送。",
+      "stage": "operator-configured",
+      "allowedRoles": ["hcp"],
+      "launches": [
+        { "key": "lineSheet", "label": "開啟 PHCEP LINE 工作台" },
+        { "key": "screenshotApp", "label": "開啟獨立截圖工作區" }
+      ],
+      "documentation": "screenshot-drop/README.md",
+      "dataClass": "restricted-clinical"
+    },
+    {
+      "id": "line-workspace",
+      "category": "communication",
+      "icon": "💬",
+      "title": "LINE 對話工作台",
+      "description": "既有 Google Sheet 對話、回覆草稿、問卷、媒體庫與人工確認發送流程。",
+      "stage": "operator-configured",
+      "allowedRoles": ["hcp"],
+      "launches": [
+        { "key": "lineSheet", "label": "開啟 LINE 試算表" }
+      ],
+      "documentation": "README.md",
+      "dataClass": "restricted-clinical"
+    },
+    {
+      "id": "acute-stroke",
+      "category": "clinical",
+      "icon": "🧠",
+      "title": "急性中風 / EVT",
+      "description": "本機分流、EVT 跨院協作規劃、角色、設備與導入工作簿。",
+      "stage": "portal-live",
+      "allowedRoles": ["hcp"],
+      "action": { "type": "workflow", "target": "0" },
+      "documentation": "workflow/EVT_NETWORK_WORKBOOK.md",
+      "dataClass": "public-reference"
+    },
+    {
+      "id": "evt-network",
+      "category": "clinical",
+      "icon": "🏥",
+      "title": "跨院 EVT 網絡藍圖",
+      "description": "Principal EVT physician、分院角色、設備盤點、轉運狀態與未來院方整合。",
+      "stage": "portal-live",
+      "allowedRoles": ["hcp"],
+      "action": { "type": "workflow", "target": "1" },
+      "documentation": "workflow/EVT_NETWORK_WORKBOOK.md",
+      "dataClass": "public-reference"
+    },
+    {
+      "id": "coding-and-nhi",
+      "category": "clinical",
+      "icon": "🧾",
+      "title": "編碼、給付與特材",
+      "description": "ICD-10、NHI 支付與醫師專科相關參考。",
+      "stage": "portal-live",
+      "allowedRoles": ["hcp"],
+      "action": { "type": "tab", "target": "cm" },
+      "dataClass": "public"
+    },
+    {
+      "id": "interoperability",
+      "category": "integration",
+      "icon": "🔗",
+      "title": "TW Core FHIR / HL7",
+      "description": "院方私網整合、HIS/PACS 參照、簽章、去識別與安全稽核。",
+      "stage": "internal-only",
+      "allowedRoles": ["hcp"],
+      "documentation": "spring-boot/INTEROPERABILITY.md",
+      "dataClass": "restricted-clinical"
+    },
+    {
+      "id": "community",
+      "category": "communication",
+      "icon": "👥",
+      "title": "照護社群",
+      "description": "病人、家屬、照顧者與 HCP 的分層訊息、衛教、任務與同意管理。",
+      "stage": "planned",
+      "allowedRoles": ["hcp", "patient", "family", "carer"],
+      "documentation": "PORTAL_ROADMAP.md#community-security-model",
+      "dataClass": "restricted-clinical"
+    },
+    {
+      "id": "telemedicine",
+      "category": "future",
+      "icon": "📹",
+      "title": "遠距醫療",
+      "description": "已驗證身分、預約、同意、醫療人員視訊與緊急轉回臨床流程。",
+      "stage": "planned",
+      "allowedRoles": ["hcp", "patient", "family", "carer"],
+      "documentation": "PORTAL_ROADMAP.md#telemedicine",
+      "dataClass": "restricted-clinical"
+    },
+    {
+      "id": "edge-ai",
+      "category": "future",
+      "icon": "📡",
+      "title": "Edge AI / 微波雷達",
+      "description": "設備閘道、校準、去識別衍生訊號、研究監管與人工覆核；不以原始雷達資料做公開推論。",
+      "stage": "research-only",
+      "allowedRoles": ["hcp", "carer"],
+      "documentation": "PORTAL_ROADMAP.md#edge-ai-and-microwave-radar",
+      "dataClass": "restricted-device"
+    },
+    {
+      "id": "e-payment",
+      "category": "future",
+      "icon": "💳",
+      "title": "電子支付",
+      "description": "由支付供應商託管欄位與回傳結果；PHCEP 不保存卡號、CVV、token 或銀行密碼。",
+      "stage": "planned",
+      "allowedRoles": ["hcp", "patient", "family"],
+      "documentation": "PORTAL_ROADMAP.md#e-payment",
+      "dataClass": "financial"
+    },
+    {
+      "id": "settings",
+      "category": "today",
+      "icon": "⚙️",
+      "title": "本機入口設定",
+      "description": "在本瀏覽器保存已核准的 Sheet / Apps Script launcher URL；不保存 token 或密碼。",
+      "stage": "portal-live",
+      "allowedRoles": ["hcp", "patient", "family", "carer"],
+      "action": { "type": "tab", "target": "settings" },
+      "dataClass": "local-configuration"
+    }
+  ],
+  "stageLabels": {
+    "portal-live": "可在入口使用",
+    "operator-configured": "需設定私人入口",
+    "internal-only": "院方內部",
+    "research-only": "研究／核准後",
+    "planned": "規劃中"
+  }
+}

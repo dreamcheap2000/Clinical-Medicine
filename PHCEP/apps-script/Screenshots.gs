@@ -1,5 +1,7 @@
 const PHCEP_SCREENSHOT_FOLDER_ID_ = '1Jk4N829WWcbFOVMDitXOVU5oTLSwch-c';
 const PHCEP_SCREENSHOT_MAX_BYTES_ = 5 * 1024 * 1024;
+const PHCEP_SCREENSHOT_LINE_MIMES_ = ['image/png', 'image/jpeg', 'text/plain',
+  'application/vnd.google-apps.document', 'application/vnd.google-apps.drawing'];
 
 function phcepScreenshotFolderId_() {
   const configured = String(PropertiesService.getScriptProperties()
@@ -14,6 +16,32 @@ function phcepScreenshotRoot_() {
   const folder = DriveApp.getFolderById(phcepScreenshotFolderId_());
   if (folder.isTrashed()) throw new Error('LINE 資料夾已在垃圾桶，請先還原。');
   return folder;
+}
+
+function phcepScreenshotFile_(id) {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/.test(id)) {
+    throw new Error('截圖檔案 ID 無效。');
+  }
+  const root = phcepScreenshotRoot_();
+  const file = DriveApp.getFileById(id);
+  if (file.isTrashed()) throw new Error('截圖檔案已刪除。');
+  if (PHCEP_SCREENSHOT_LINE_MIMES_.indexOf(file.getMimeType()) === -1) {
+    throw new Error('檔案類型不支援加入 LINE 草稿。');
+  }
+  const pending = [], seen = {};
+  const parents = file.getParents();
+  while (parents.hasNext()) pending.push(parents.next());
+  while (pending.length) {
+    const folder = pending.shift();
+    const folderId = folder.getId();
+    if (seen[folderId] || folder.isTrashed()) continue;
+    seen[folderId] = true;
+    if (Object.keys(seen).length > 500) throw new Error('截圖資料夾階層過大。');
+    if (folderId === root.getId()) return file;
+    const ancestors = folder.getParents();
+    while (ancestors.hasNext()) pending.push(ancestors.next());
+  }
+  throw new Error('截圖檔案不在核准的 LINE 資料夾內。');
 }
 
 function phcepScreenshotName_(value) {
@@ -57,6 +85,10 @@ function getScreenshotInbox() {
   }
   const result = { url: root.getUrl(), groups: groups, maxBytes: PHCEP_SCREENSHOT_MAX_BYTES_ };
   if (typeof phcepScreenshotAIConfig_ === 'function') result.ai = phcepScreenshotAIConfig_();
+  if (typeof phcepSpreadsheet_ === 'function' &&
+      typeof getPHCEPScreenshotLineTargets === 'function') {
+    result.line = getPHCEPScreenshotLineTargets();
+  }
   return result;
 }
 

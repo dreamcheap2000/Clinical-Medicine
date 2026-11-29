@@ -8,6 +8,11 @@ role-based quick start, component map, secret/property inventory, deployment
 checklists, troubleshooting, rotation, and Spring Boot rollout plan. Credential
 values are not stored in the workbook.
 
+The unified PHCEP landing page now links existing clinical, education, LINE,
+screenshot and future module workspaces from one entry. Review the
+[PHCEP Portal Roadmap](PHCEP/PORTAL_ROADMAP.md) before enabling screenshot-to-LINE,
+community, telemedicine, Edge AI, microwave-radar or payment integration.
+
 ## 🌐 GitHub Page
 
 **Live site:** [https://dreamcheap2000.github.io/Clinical-Medicine/](https://dreamcheap2000.github.io/Clinical-Medicine/)

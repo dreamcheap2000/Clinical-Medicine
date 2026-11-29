@@ -129,6 +129,7 @@ flowchart LR
 | PHCEP Sheets, Forms, Drive and LINE processing | `apps-script/` | Operational | Canonical PHCEP spreadsheet and durable Apps Script ledgers |
 | Render LINE gateway | `gateway/` | Operational boundary | Verifies LINE; no independent clinical store |
 | Spring Boot bridge | `spring-boot/` | Implemented optional adapter | Forwards unchanged LINE events and, when separately enabled, validates/pseudonymizes TW Core FHIR and HL7 v2 into an internal subset; no Sheet or public PHI writer |
+| Public PHCEP portal | `index.html` + `portal/` + `data/portal_modules.json` | Public module directory | Shows HCP/patient/family/carer previews and opens approved tools/launch URLs; it is not authentication |
 | NHI patient routes on Render | `gateway/patient-api.cjs` | Pilot | Bound NHI Apps Script is the locked writer |
 | Direct NHI Google Sheets adapter | `gateway/patient-api.cjs` | Legacy read-only compatibility | Pending reads only; refuses completion/extraction writes |
 | Workstation-local bridge | `local-patient/` | Synthetic pilot | Loopback to the same bound NHI receiver |
@@ -422,6 +423,17 @@ Clear clinician tokens, extension sessions, and patient cache when revoking
 access or leaving a shared workstation. Clearing a token does not automatically
 remove Render/Google credentials or revoke Google consent.
 
+### 6.11 Public PHCEP portal local launch configuration
+
+| Browser setting | Scope | Safety boundary |
+| --- | --- | --- |
+| `phcep_portal_role_preview` | Local role label | Preview only; never grants HCP/patient/family/carer access |
+| `phcep_portal_launches` | Approved Google Sheet / Apps Script URLs | URLs only; never store a bearer token, API key, password, consent or patient identifier |
+
+The public portal is one entry point for non-PHI navigation. Actual module
+authorization must remain on an internal service. Only the HCP preview shows the
+private launcher-URL settings in the current static build.
+
 ## 7. Deployment workbooks
 
 ### 7.1 Canonical Apps Script: first deployment
@@ -441,6 +453,21 @@ remove Render/Google credentials or revoke Google consent.
 - [ ] Follow Google redirect semantics and confirm an unsigned `{}` request gets
   `{"ok":false,"error":"INVALID_ENVELOPE"}` rather than an authorization page.
 - [ ] Update the Apps Script versioned deployment after every source change.
+
+### 7.1.1 Screenshot-to-LINE portal step
+
+- [ ] Use the canonical PHCEP spreadsheet menu; the standalone Screenshot Drop
+      remains Drive-only and does not receive a LINE token or target list.
+- [ ] Save screenshots/text to the reviewed LINE folder.
+- [ ] In the PHCEP screenshot modal, select 1–5 saved files and the exact LINE
+      conversation.
+- [ ] Confirm the result only appended file links to the I-column draft and did
+      not call the LINE send endpoint.
+- [ ] Reopen/review the exact conversation, recipient and draft in `LINE對話`.
+- [ ] Use the existing confirmation/outbox flow for the actual send.
+- [ ] Configure the public portal's local launcher URLs only in HCP settings;
+      never publish deployment URLs through a committed configuration file unless
+      separately approved.
 
 ### 7.2 Render: LINE gateway
 
@@ -794,6 +821,8 @@ npm run build --prefix PHCEP\nhi-cloud
 - [Screenshot Drop guide](screenshot-drop/README.md)
 - [Spring Boot adapter](spring-boot/README.adoc)
 - [TW Core FHIR / HL7 v2 interoperability](spring-boot/INTEROPERABILITY.md)
+- [Unified PHCEP portal roadmap](PORTAL_ROADMAP.md)
+- [Screenshot Drop and LINE draft queue](screenshot-drop/README.md)
 - [Workflow and deployment notes](workflow/README.md)
 - [Monitoring notes](workflow/MONITORING.md)
 - [Property backup guide](workflow/PROPERTY-BACKUP.md)

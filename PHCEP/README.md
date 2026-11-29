@@ -11,6 +11,11 @@ It contains a role-based quick start, end-to-end use cases, every secret/propert
 name, deployment checklists, safe diagnostics, and the Spring Boot migration plan.
 This README remains the implementation-level reference.
 
+For the single-entry module design, staged screenshot/LINE workflow, HCP/patient/
+family/carer privileges, and future Edge AI, telemedicine, e-payment and
+community services, see the [PHCEP Portal Roadmap](PORTAL_ROADMAP.md). The public
+portal is a directory/launcher only; it does not authenticate roles or accept PHI.
+
 For the independent multi-clinic NHI/Edge pilot, see
 [`nhi-cloud/`](nhi-cloud/README.md). It is separate from this LINE gateway and
 requires its own service, database, OAuth client and approved clinic onboarding.

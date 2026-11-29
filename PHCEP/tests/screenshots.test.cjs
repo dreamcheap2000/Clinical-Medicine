@@ -19,8 +19,12 @@ test('normal clasp upload allowlist includes the screenshot server, HTML and men
   }
 });
 
-function server() {
-  const state = { authorized: true, authCalls: 0, lock: false, lookups: 0, files: [], folders: new Map() };
+function server(withLine = false) {
+  const state = { authorized: true, authCalls: 0, lock: false, lookups: 0, files: [], folders: new Map(),
+    lineRows: [[
+      'message-1', false, 'U' + '1'.repeat(32), new Date('2026-11-30T08:00:00+08:00'),
+      'TEST USER', '合成問題', '', '', '', '', 'event-1'
+    ]], lineStatuses: {} };
   function folder(id, name, parents = []) {
     const result = {
       id, name, parents, trashed: false,
@@ -37,9 +41,9 @@ function server() {
       createFile(blob) {
         assert.ok(state.lock);
         const fileId = `file-${state.files.length}`;
-        state.files.push({ folderId: id, ...blob });
-        return { getId: () => fileId, getName: () => blob.name,
-          getUrl: () => `https://drive.google.com/file/d/${fileId}/view` };
+        const file = { id: fileId, folderId: id, ...blob };
+        state.files.push(file);
+        return screenshotFile(file);
       },
       setSharing() { assert.fail('Sharing must not be changed'); }
     };
@@ -50,6 +54,28 @@ function server() {
   folder('group', '衛教', [rootId]);
   folder('outside', 'Outside');
   folder('nested', 'Nested', ['group']);
+  const screenshotFile = file => ({
+    getId: () => file.id, getName: () => file.name, isTrashed: () => false,
+    getMimeType: () => file.mimeType || 'image/png',
+    getUrl: () => `https://drive.google.com/file/d/${file.id}/view`,
+    getParents: () => iterator([state.folders.get(file.folderId)])
+  });
+  const lineSheet = {
+    getLastRow: () => state.lineRows.length + 1,
+    getRange(row, column, height = 1, width = 1) {
+      const read = (r, c) => row === 1 ? '' : (state.lineRows[row - 2 + r] || [])[column - 1 + c] ?? '';
+      return {
+        getValues: () => Array.from({ length: height }, (_, r) =>
+          Array.from({ length: width }, (_, c) => read(r, c))),
+        getValue: () => read(0, 0),
+        setValue(value) {
+          state.lineRows[row - 2] ||= [];
+          state.lineRows[row - 2][column - 1] = value;
+        },
+        getRichTextValue: () => null
+      };
+    }
+  };
   const context = vm.createContext({
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }) },
     phcepAuthorizeClinician_() {
@@ -61,7 +87,15 @@ function server() {
       state.lock = true;
       try { return fn(); } finally { state.lock = false; }
     },
-    DriveApp: { getFolderById(id) { state.lookups++; return state.folders.get(id); } },
+    DriveApp: {
+      getFolderById(id) { state.lookups++; return state.folders.get(id); },
+      getFileById(id) {
+        state.lookups++;
+        const file = state.files.find(item => item.id === id);
+        if (!file) throw new Error('File not found.');
+        return screenshotFile(file);
+      }
+    },
     Utilities: {
       base64Decode: value => [...Buffer.from(value, 'base64')],
       base64Encode: value => Buffer.from(value).toString('base64'),
@@ -71,8 +105,30 @@ function server() {
       assert.equal(name, 'ScreenshotInbox');
       return { setWidth() { return this; }, setHeight() { return this; } };
     } },
-    SpreadsheetApp: { getUi: () => ({ showModalDialog() { state.opened = true; } }) }
+    SpreadsheetApp: { getUi: () => ({ showModalDialog() { state.opened = true; } }), flush() {} },
+    Session: { getScriptTimeZone: () => 'Asia/Taipei' }
   });
+  if (withLine) {
+    context.phcepSpreadsheet_ = () => ({
+      getSheetByName: name => name === 'LINE對話' ? lineSheet : null
+    });
+    context.phcepDigest_ = value => require('node:crypto').createHash('sha256').update(value).digest('hex');
+    context.phcepPlainText_ = value => String(value || '').replace(/^'/, '');
+    context.phcepLineLayout_ = () => ({ status: 19 });
+    context.phcepLinkedText_ = value => String(value || '').replace(/^'/, '');
+    context.phcepRichLinks_ = value => [...String(value || '').matchAll(/https?:\/\/[^\s]+/g)]
+      .map(match => match[0]);
+    context.phcepDriveFileId_ = value => {
+      const match = /\/file\/d\/([A-Za-z0-9_-]+)/.exec(String(value || ''));
+      return match ? match[1] : '';
+    };
+    context.phcepSetLinkedText_ = (cell, value) => { cell.setValue(value); };
+    context.phcepSetLineStatus_ = (sheet, row, layout, text) => {
+      state.lineStatuses[row] = text;
+    };
+    context.phcepSyncCollectedRow_ = () => true;
+    context.phcepRefreshOverview_ = () => ({});
+  }
   vm.runInContext(source('UI.gs'), context);
   context.phcepAuthorizeClinician_ = function() {
     state.authCalls++;
@@ -88,7 +144,8 @@ test('every screenshot endpoint authorizes before Drive access or displaying UI'
   state.authorized = false;
   for (const [name, args] of [
     ['openScreenshotInbox', []], ['getScreenshotInbox', []],
-    ['createScreenshotGroup', ['name']], ['saveScreenshotImage', [request()]]
+    ['createScreenshotGroup', ['name']], ['saveScreenshotImage', [request()]],
+    ['queueScreenshotLineDraft', [{ targetId: 'a'.repeat(64), fileIds: ['file-0'] }]]
   ]) assert.throws(() => context[name](...args), /Trusted clinician/);
   assert.equal(state.lookups, 0);
   assert.equal(state.opened, undefined);
@@ -134,6 +191,45 @@ test('invalid format, empty/invalid/oversize payloads, and invalid names fail wi
     { base64: Buffer.alloc(5 * 1024 * 1024 + 1).toString('base64') }
   ]) assert.throws(() => context.saveScreenshotImage(request(change)));
   assert.equal(state.files.length, 0);
+});
+
+test('canonical Screenshot Drop queues saved files to one LINE draft without sending', () => {
+  const { state, context, request } = server(true);
+  const file = context.saveScreenshotImage(request({ name: 'Synthetic screenshot' }));
+  const inbox = context.getScreenshotInbox();
+  assert.equal(inbox.line.enabled, true);
+  assert.equal(inbox.line.targets.length, 1);
+  assert.ok(!JSON.stringify(inbox.line.targets).includes('U' + '1'.repeat(32)));
+  assert.ok(!JSON.stringify(inbox.line.targets).includes('合成問題'));
+  const target = inbox.line.targets[0];
+  const queued = context.queueScreenshotLineDraft({ targetId: target.id, fileIds: [file.id] });
+  assert.equal(queued.sent, false);
+  assert.equal(queued.added, 1);
+  assert.match(state.lineRows[0][8], /Synthetic screenshot/);
+  assert.match(state.lineRows[0][8], /drive\.google\.com\/file\/d\/file-0/);
+  assert.match(state.lineStatuses[2], /尚未發送/);
+  assert.equal(context.queueScreenshotLineDraft({ targetId: target.id, fileIds: [file.id] }).added, 0);
+  assert.throws(() => context.queueScreenshotLineDraft({
+    targetId: target.id, fileIds: Array.from({ length: 6 }, () => file.id)
+  }), /invalid/);
+  state.files.find(item => item.id === file.id).mimeType =
+    'application/vnd.google-apps.spreadsheet';
+  assert.throws(() => context.queueScreenshotLineDraft({
+    targetId: target.id, fileIds: [file.id]
+  }), /不支援/);
+  state.files.find(item => item.id === file.id).mimeType = 'image/png';
+  state.lineRows[0][10] = 'changed-event';
+  assert.throws(() => context.queueScreenshotLineDraft({
+    targetId: target.id, fileIds: [file.id]
+  }), /changed or is ambiguous/);
+});
+
+test('standalone Screenshot Drop never exposes LINE targets or a LINE draft queue', () => {
+  const { context } = server();
+  assert.equal(context.getScreenshotInbox().line, undefined);
+  assert.throws(() => context.queueScreenshotLineDraft({
+    targetId: 'a'.repeat(64), fileIds: ['file-0']
+  }), /Run setupPHCEP/);
 });
 
 test('exactly 5 MB is accepted without regex stack overflow; one byte more is refused', () => {
@@ -205,6 +301,7 @@ class Element {
   replaceChildren(...children) { this.children = []; this.append(...children); }
   replaceWith(other) { const list = this.parent.children; other.parent = this.parent; list.splice(list.indexOf(this), 1, other); }
   addEventListener(name, fn) { const previous = this.events[name]; this.events[name] = previous ? event => { previous(event); return fn(event); } : fn; }
+  add(child) { this.append(child); }
   insertBefore(child, before) { child.parent = this; const index = this.children.indexOf(before); this.children.splice(index < 0 ? this.children.length : index, 0, child); }
   dispatchEvent(event) { if (this.events[event.type]) this.events[event.type](event); }
   getBoundingClientRect() { return { left: 0, top: 0, width: 2400, height: 1800 }; }
@@ -384,6 +481,45 @@ test('partial save preserves successes and unsent items, blocks retry of uncerta
   await h.context.save();
   assert.equal(attempted, 3);
   assert.match(h.elements.count.textContent, /待存 0 項 \/ 已存 2 項/);
+});
+
+test('canonical screenshot workspace queues checked saved files to a LINE draft and never sends', async () => {
+  const h = await client({
+    getScreenshotInbox: () => ({
+      groups: [], url: 'https://drive.google.com/folder', maxBytes: 5 * 1024 * 1024,
+      line: { enabled: true, targets: [{ id: 'a'.repeat(64), label: '2026-11-30 08:00｜TEST USER' }] }
+    }),
+    saveScreenshotImage: request => ({ id: 'file-123', name: request.name + '.png',
+      url: 'https://drive.google.com/file/d/file-123/view' }),
+    queueScreenshotLineDraft: () => ({
+      added: 1, draftUpdated: true, sent: false,
+      message: '已加入 1 個截圖／檔案連結至 I 欄草稿；尚未發送。'
+    })
+  });
+  assert.equal(h.elements.lineDraftPanel.hidden, false);
+  assert.equal(h.elements.lineTarget.children.length, 1);
+  h.paste([h.image()]);
+  await h.settle();
+  await h.context.save();
+  const item = h.elements.items.children[0];
+  const lineChoice = item.descendants().find(element =>
+    element.getAttribute('aria-label') && /加入 LINE 草稿/.test(element.getAttribute('aria-label')));
+  assert.ok(lineChoice);
+  assert.equal(lineChoice.disabled, false);
+  lineChoice.checked = true;
+  lineChoice.events.change();
+  h.elements.lineTarget.value = 'a'.repeat(64);
+  h.elements.lineTarget.events.change();
+  assert.equal(h.elements.lineQueue.disabled, false);
+  await h.elements.lineQueue.events.click();
+  await h.settle();
+  const calls = h.calls.filter(call => call.name === 'queueScreenshotLineDraft');
+  assert.equal(calls.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].args[0])), {
+    targetId: 'a'.repeat(64), fileIds: ['file-123']
+  });
+  assert.match(h.elements.lineDraftStatus.textContent, /尚未發送/);
+  assert.equal(h.calls.some(call => /sendSelectedDraft|phcepPush/i.test(call.name)), false);
 });
 
 test('paste limits match exact count/size/total thresholds and text pastes are not intercepted', async () => {

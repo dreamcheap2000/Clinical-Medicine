@@ -15,7 +15,7 @@ function onOpen() {
     .addItem('🧭 遷移版面（總覽／操作欄／收錄集合）', 'migratePHCEPLayout')
     .addItem('📊 重新整理總覽', 'refreshPHCEPOverview')
     .addItem('📚 發布已核准的收錄項目', 'publishApprovedCollections')
-    .addItem('📸 貼上截圖到 LINE 雲端資料夾', 'openScreenshotInbox')
+    .addItem('🖼️ 開啟截圖／LINE 草稿工作區', 'openScreenshotInbox')
     .addToUi();
 }
 
@@ -23,8 +23,92 @@ function openScreenshotInbox() {
   phcepAuthorizeScreenshot_();
   SpreadsheetApp.getUi().showModalDialog(
     HtmlService.createHtmlOutputFromFile('ScreenshotInbox').setWidth(900).setHeight(680),
-    '貼上截圖到 LINE'
+    '截圖／素材工作區（LINE 草稿仍須確認）'
   );
+}
+
+function phcepScreenshotLineTargetId_(values) {
+  const identity = String(values[10] || values[0] || '').trim();
+  const recipient = String(values[2] || '').trim();
+  if (!identity || !/^U[0-9a-f]{32}$/i.test(recipient)) return '';
+  return phcepDigest_('screenshot-line-target\n' + identity + '\n' + recipient);
+}
+
+function getPHCEPScreenshotLineTargets() {
+  phcepAuthorizeScreenshot_();
+  const sheet = phcepSpreadsheet_().getSheetByName('LINE對話');
+  if (!sheet || sheet.getLastRow() < 2) return { enabled: true, targets: [] };
+  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, 11).getValues();
+  const candidateIds = values.map(phcepScreenshotLineTargetId_);
+  const counts = {};
+  candidateIds.forEach(function(id) { if (id) counts[id] = (counts[id] || 0) + 1; });
+  const targets = [];
+  for (let index = values.length - 1; index >= 0 && targets.length < 50; index--) {
+    const row = values[index];
+    const id = candidateIds[index];
+    if (!id || counts[id] !== 1) continue;
+    const date = row[3] instanceof Date ? Utilities.formatDate(
+      row[3], Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') : String(row[3] || '').slice(0, 19);
+    const display = String(row[4] || '未命名').replace(/[\r\n\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
+    targets.push({ id: id, label: (date ? date + '｜' : '') + display });
+  }
+  return { enabled: true, targets: targets };
+}
+
+function queueScreenshotLineDraft(request) {
+  phcepAuthorizeScreenshot_();
+  if (typeof phcepSpreadsheet_ !== 'function' || typeof phcepLineLayout_ !== 'function') {
+    throw new Error('Run setupPHCEP in the canonical PHCEP project before using the LINE draft queue.');
+  }
+  if (!request || typeof request !== 'object' || Array.isArray(request) ||
+      Object.keys(request).sort().join(',') !== 'fileIds,targetId' ||
+      typeof request.targetId !== 'string' || !/^[a-f0-9]{64}$/.test(request.targetId) ||
+      !Array.isArray(request.fileIds) || request.fileIds.length < 1 || request.fileIds.length > 5 ||
+      request.fileIds.some(function(id) {
+        return typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/.test(id);
+      })) {
+    throw new Error('LINE draft request is invalid.');
+  }
+  if (typeof phcepWithLock_ !== 'function' || typeof phcepScreenshotFile_ !== 'function') {
+    throw new Error('LINE draft integration is unavailable in this Screenshot Drop deployment.');
+  }
+  return phcepWithLock_(function() {
+    const ss = phcepSpreadsheet_();
+    const line = ss.getSheetByName('LINE對話');
+    if (!line) throw new Error('Run setupPHCEP and migrate the LINE sheet first.');
+    const values = line.getLastRow() > 1 ?
+      line.getRange(2, 1, line.getLastRow() - 1, 11).getValues() : [];
+    const matches = [];
+    values.forEach(function(row, index) {
+      if (phcepScreenshotLineTargetId_(row) === request.targetId) matches.push(index + 2);
+    });
+    if (matches.length !== 1) throw new Error('LINE target changed or is ambiguous; refresh the target list.');
+    const row = matches[0], layout = phcepLineLayout_(line);
+    if (!layout) throw new Error('LINE operator controls are not provisioned.');
+    const draftCell = line.getRange(row, 9);
+    const rich = draftCell.getRichTextValue();
+    let draft = phcepLinkedText_(rich ? rich.getText() : draftCell.getValue(), rich);
+    const existing = phcepRichLinks_(draft);
+    let added = 0;
+    request.fileIds.forEach(function(id) {
+      const file = phcepScreenshotFile_(id);
+      const url = file.getUrl();
+      if (existing.some(function(link) { return phcepDriveFileId_(link) === id; })) return;
+      draft += (draft ? '\n\n' : '') + file.getName() + '\n' + url;
+      existing.push(url);
+      added++;
+    });
+    if (draft.length > 49000) throw new Error('LINE draft exceeds the worksheet cell limit.');
+    if (added) phcepSetLinkedText_(draftCell, draft);
+    const status = added ?
+      '✅ 已加入 ' + added + ' 個截圖／檔案連結至 I 欄草稿；尚未發送。' :
+      'ℹ️ 這些檔案已在 I 欄草稿；尚未發送。';
+    phcepSetLineStatus_(line, row, layout, status);
+    phcepSyncCollectedRow_(line, row);
+    phcepRefreshOverview_(ss);
+    SpreadsheetApp.flush();
+    return { added: added, draftUpdated: added > 0, sent: false, message: status };
+  }, 20000);
 }
 
 function phcepAuthorizeScreenshot_() {

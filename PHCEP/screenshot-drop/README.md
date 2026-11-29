@@ -67,6 +67,31 @@ Keep the uploader in a pinned browser tab/window. Chrome/Edge may also offer
 **Install page as app** or **Create shortcut → Open as window**; availability
 depends on browser policy. A normal bookmark works regardless.
 
+## Canonical PHCEP Sheet integration: queue a screenshot to a LINE draft
+
+The dedicated owner-only app remains a Drive-only workspace. To use the reviewed
+Screenshot → LINE path, open the **canonical PHCEP spreadsheet** and choose
+`貼上截圖到 LINE` from its managed menu. The same ScreenshotInbox UI detects that
+it is running inside the canonical project and enables the
+`加入 PHCEP LINE 對話草稿` panel.
+
+After saving:
+
+1. Select one or more saved items with **加入 LINE 草稿**.
+2. Select the exact recent conversation target and click **加入 I 欄草稿**.
+3. PHCEP verifies the target, revalidates Drive ancestry, and appends the file
+   name/link to the selected conversation's I-column draft. It never sends.
+4. Return to `LINE對話`, review the draft, recipient, file access and clinical
+   content, then use the existing explicit confirmation/outbox workflow.
+
+The standalone web app does not receive a LINE token, spreadsheet target,
+recipient list or `LINE對話` write scope. It continues to save files only.
+Google Drive sharing is never changed by queueing a draft.
+
+The portal's **截圖 → LINE 草稿** module provides one entry point but does not
+store a deployment URL in GitHub. Configure the approved PHCEP Sheet and
+Screenshot Drop Apps Script launch URLs locally under PHCEP Settings.
+
 1. **Ctrl+V** a screenshot or plain text into the workspace. Image names are
    automatically focused; pastes inside text inputs retain native behavior.
 2. Optionally use **從 Drive 選取** for PNG/JPEG, Google documents, Google

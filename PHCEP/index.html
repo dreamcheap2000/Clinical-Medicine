@@ -22,7 +22,7 @@
         <span class="header-logo">🏥</span>
         <div>
           <h1>PHCEP <span class="header-sub">Primary Health Care Electronic Program</span></h1>
-          <p class="header-tagline">ICD-10 Code Viewer — Taiwan Core Implementation Guide (TW Core IG)</p>
+          <p class="header-tagline">Unified clinical, communication, education and future-service portal</p>
         </div>
       </div>
       <div class="header-meta" id="ig-badge"></div>
@@ -43,7 +43,8 @@
 
   <!-- Tab bar -->
   <nav class="tab-bar">
-    <button class="tab-btn active" data-tab="edu" onclick="switchTab('edu')">📚 衛教資源</button>
+    <button class="tab-btn active" data-tab="portal" onclick="switchTab('portal')">🏠 PHCEP 入口</button>
+    <button class="tab-btn" data-tab="edu" onclick="switchTab('edu')">📚 衛教資源</button>
     <button class="tab-btn" data-tab="drug" onclick="switchTab('drug')">💊 藥品給付規定</button>
     <button class="tab-btn" data-tab="ref" onclick="switchTab('ref')">📖 參考資料</button>
     <button class="tab-btn" data-tab="cm" onclick="switchTab('cm')">ICD-10-CM (診斷)</button>
@@ -53,6 +54,39 @@
     <button class="tab-btn" data-tab="workflow" onclick="switchTab('workflow')">🩺 治療流程</button>
     <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ 設定</button>
   </nav>
+
+  <!-- Unified PHCEP Portal -->
+  <div id="tab-portal" class="tab-content active">
+    <section class="portal-hero">
+      <div>
+        <p class="portal-kicker">One entry · multiple approved modules · no public PHI</p>
+        <h2>PHCEP 單一入口</h2>
+        <p>從同一頁進入臨床工具、衛教、截圖工作區、LINE 草稿、EVT 與院方未來模組。公開入口只顯示導覽資訊；真實資料仍由受控院方系統處理。</p>
+      </div>
+      <div class="portal-safety-badge">Role preview ≠ authentication</div>
+    </section>
+    <div class="portal-toolbar">
+      <div>
+        <label for="portal-role">檢視角色</label>
+        <select id="portal-role">
+          <option value="hcp">醫療照護人員</option>
+          <option value="patient">病人</option>
+          <option value="family">家屬</option>
+          <option value="carer">照顧者</option>
+        </select>
+      </div>
+      <p id="portal-role-description" class="portal-role-description"></p>
+      <button type="button" onclick="switchTab('settings')">設定私人入口</button>
+    </div>
+    <div class="portal-notice">
+      <strong>公開頁不驗證身分、不授予權限。</strong>
+      角色選擇只預覽可看到的模組。真正 HCP／病人／家屬／照顧者權限必須由未來院方 SSO、伺服器 RBAC、病人同意與個案指派執行。
+    </div>
+    <div id="portal-permissions" class="portal-permissions"></div>
+    <div id="portal-modules" class="portal-modules">
+      <p class="portal-loading">正在載入 PHCEP 模組…</p>
+    </div>
+  </div>
 
   <!-- CM Tab -->
   <div id="tab-cm" class="tab-content">
@@ -210,8 +244,8 @@
     <div id="pcs-detail" class="detail-panel hidden"></div>
   </div>
 
-  <!-- Patient Education Tab (first, active by default) -->
-  <div id="tab-edu" class="tab-content active">
+  <!-- Patient Education Tab -->
+  <div id="tab-edu" class="tab-content">
     <div class="section-header">
       <h2>📚 衛教資源庫</h2>
       <p class="section-desc">SOAP 智能衛教平台 — 結構化醫學知識搜尋・個人化語言版本切換</p>
@@ -419,6 +453,7 @@
 <div id="toast" class="toast hidden"></div>
 <button id="edu-back-float" class="edu-back-float hidden" onclick="eduCloseViewer()" title="返回列表">← 返回列表</button>
 
+<script src="portal/portal.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
