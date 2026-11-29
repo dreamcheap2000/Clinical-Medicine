@@ -61,6 +61,7 @@ function phcepDraftSource_(id) {
   if (file.isTrashed() || PHCEP_DRAFT_MIMES_.indexOf(file.getMimeType()) === -1) {
     throw new Error('檔案已刪除或不是 PNG、JPEG、Google 文件、Google 繪圖或 TXT。');
   }
+  const rootId = phcepScreenshotFolderId_();
   const pending = [];
   const parents = file.getParents();
   while (parents.hasNext()) pending.push(parents.next());
@@ -71,7 +72,7 @@ function phcepDraftSource_(id) {
     if (seen[folderId] || folder.isTrashed()) continue;
     seen[folderId] = true;
     if (Object.keys(seen).length > 500) throw new Error('資料夾階層過大，請將來源移至 LINE 附近。');
-    if (folderId === PHCEP_SCREENSHOT_FOLDER_ID_) return file;
+    if (folderId === rootId) return file;
     const ancestors = folder.getParents();
     while (ancestors.hasNext()) pending.push(ancestors.next());
   }

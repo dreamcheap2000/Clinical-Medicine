@@ -115,16 +115,17 @@ function phcepScreenshotAIImage_(id) {
   if (file.isTrashed() || file.getSize() > PHCEP_SCREENSHOT_MAX_BYTES_) {
     throw new Error('Selected image is trashed or exceeds 5 MB. Reselect a valid screenshot.');
   }
+  const rootId = phcepScreenshotFolderId_();
   const parents = file.getParents();
   let belongs = false;
   while (parents.hasNext()) {
     const parent = parents.next();
     if (parent.isTrashed()) continue;
-    if (parent.getId() === PHCEP_SCREENSHOT_FOLDER_ID_) belongs = true;
+    if (parent.getId() === rootId) belongs = true;
     else {
       const ancestors = parent.getParents();
       while (ancestors.hasNext()) {
-        if (ancestors.next().getId() === PHCEP_SCREENSHOT_FOLDER_ID_) belongs = true;
+        if (ancestors.next().getId() === rootId) belongs = true;
       }
     }
   }

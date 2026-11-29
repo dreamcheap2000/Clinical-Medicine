@@ -17,9 +17,10 @@ function phcepConfigurationNames_() {
   const missing = [];
   if (!phcepProperty_('SPREADSHEET_ID')) missing.push('SPREADSHEET_ID');
   if (!phcepProperty_('LINE_CHANNEL_ACCESS_TOKEN', ['CHANNEL_ACCESS_TOKEN'])) missing.push('LINE_CHANNEL_ACCESS_TOKEN');
-  if (!phcepProperty_('LINE_CHANNEL_SECRET', ['CHANNEL_SECRET'])) missing.push('LINE_CHANNEL_SECRET');
+  const lineSecret = phcepProperty_('LINE_CHANNEL_SECRET', ['CHANNEL_SECRET']);
+  if (!phcepValidSecret_(lineSecret)) missing.push('LINE_CHANNEL_SECRET');
   const secret = phcepProperty_('GATEWAY_SIGNING_SECRET');
-  if (!secret || secret.length < 32 || secret === phcepProperty_('LINE_CHANNEL_SECRET', ['CHANNEL_SECRET'])) {
+  if (!phcepValidSecret_(secret, 32) || secret === lineSecret) {
     missing.push('GATEWAY_SIGNING_SECRET');
   }
   if (!phcepProperty_('IMAGE_FOLDER_ID', ['DRIVE_FOLDER_ID'])) missing.push('IMAGE_FOLDER_ID');

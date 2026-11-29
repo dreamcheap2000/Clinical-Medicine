@@ -26,6 +26,11 @@ test('property inventory reports configuration and use cases without values or p
   assert.equal(report.properties.find(p => p.name === 'GATEWAY_SIGNING_SECRET').status, 'CONFIGURED');
   assert.equal(report.properties.find(p => p.name === 'PHCEP_SUGGESTION_LIMIT').status, 'EMPTY');
   assert.equal(report.properties.find(p => p.name === 'NHI_GATEWAY_SIGNING_SECRET').status, 'NOT_SET_IN_THIS_PROJECT');
+  assert.equal(report.properties.find(p => p.name === 'SCREENSHOT_OWNER_EMAIL').status, 'NOT_SET_IN_THIS_PROJECT');
+  assert.equal(report.properties.find(p => p.name === 'STROKE_SYNTHETIC_SPREADSHEET_ID').status,
+    'NOT_SET_IN_THIS_PROJECT');
+  assert.equal(report.properties.find(p => p.name === 'VITALS_RESPONSE_SHEET_ID').status,
+    'NOT_SET_IN_THIS_PROJECT');
   assert.equal(report.properties.filter(p => p.name.startsWith('[UNRECOGNIZED_PROPERTY_')).length, 2);
   for (const value of Object.values(properties).filter(Boolean)) {
     assert.ok(!logs.join('\n').includes(value));

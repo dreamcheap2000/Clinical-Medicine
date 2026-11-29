@@ -15,6 +15,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 function environment() {
   const state = {
     owner: 'owner@example.test', active: 'owner@example.test', effective: 'owner@example.test',
+    folderId: '1Jk4N829WWcbFOVMDitXOVU5oTLSwch-c',
     lock: false, busy: false, releases: 0, driveCalls: 0, files: [],
     properties: { SCREENSHOT_MEMORY_SHEET_ID: 'memory' }, fetches: [], apiStatus: 200,
     memoryPrivate: true, memoryEditors: [], memoryRows: [], memoryWrites: 0,
@@ -48,7 +49,7 @@ function environment() {
     getId: () => 'memory', getUrl: () => 'https://docs.google.com/spreadsheets/d/private-memory/edit' };
   const list = values => { let index = 0; return { hasNext: () => index < values.length, next: () => values[index++] }; };
   const folder = {
-    getId: () => '1Jk4N829WWcbFOVMDitXOVU5oTLSwch-c', getName: () => 'LINE',
+    getId: () => state.folderId, getName: () => 'LINE',
     isTrashed: () => false, getUrl: () => 'https://drive.google.com/drive/folders/LINE',
     getFolders: () => ({ hasNext: () => false }),
     getFiles: () => ({ hasNext: () => false }),
@@ -117,7 +118,7 @@ function environment() {
       state.searches = (state.searches || []).concat(query);
       return list(state.searchResults || []);
     }, getFolderById(id) {
-      assert.equal(id, '1Jk4N829WWcbFOVMDitXOVU5oTLSwch-c');
+      assert.equal(id, state.folderId);
       state.driveCalls++;
       return folder;
     }, getFileById(id) {
@@ -183,6 +184,17 @@ test('owner-only page and RPCs reject missing, other, or mismatched identities b
     assert.equal(state.driveCalls, 0);
     assert.equal(state.html, undefined);
   }
+});
+
+test('Screenshot Drop accepts a reviewed Drive folder override and rejects invalid property IDs', () => {
+  const { context, state } = environment();
+  assert.equal(context.phcepScreenshotFolderId_(), state.folderId);
+  state.folderId = 'custom-reviewed-folder-id';
+  state.properties.SCREENSHOT_FOLDER_ID = state.folderId;
+  assert.equal(context.phcepScreenshotFolderId_(), state.folderId);
+  assert.equal(context.phcepScreenshotRoot_().getId(), state.folderId);
+  state.properties.SCREENSHOT_FOLDER_ID = '../outside';
+  assert.throws(() => context.phcepScreenshotFolderId_(), /invalid/);
 });
 
 test('authorized standalone uploader serves the shared page and saves exact bytes without Sheets or LINE', () => {

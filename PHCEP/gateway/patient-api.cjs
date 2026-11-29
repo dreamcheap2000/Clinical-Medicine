@@ -5,6 +5,7 @@ const express = require('express');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 const { GoogleAuth } = require('google-auth-library');
+const { validSecret, distinctSecret } = require('./config-secrets.cjs');
 
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 const TIMEOUT_MS = 15000;
@@ -40,10 +41,9 @@ class ApiError extends Error {
 }
 
 function configuration(env = process.env) {
-  if (!env.PATIENT_API_TOKEN || env.PATIENT_API_TOKEN.length < 32 ||
-      /REPLACE/i.test(env.PATIENT_API_TOKEN) || /\s/.test(env.PATIENT_API_TOKEN) ||
-      [env.LINE_CHANNEL_SECRET, env.GATEWAY_SIGNING_SECRET,
-        env.PATIENT_APPS_SCRIPT_SIGNING_SECRET].includes(env.PATIENT_API_TOKEN)) {
+  if (!validSecret(env.PATIENT_API_TOKEN, 32) ||
+      !distinctSecret(env.PATIENT_API_TOKEN, env.LINE_CHANNEL_SECRET,
+        env.GATEWAY_SIGNING_SECRET, env.PATIENT_APPS_SCRIPT_SIGNING_SECRET)) {
     throw new Error('Configure PATIENT_API_TOKEN with at least 32 random non-whitespace characters.');
   }
   const mode = env.PATIENT_BACKEND || 'GOOGLE_SHEETS';
@@ -70,6 +70,10 @@ function configuration(env = process.env) {
     config.sheetId = env.GOOGLE_SHEET_ID;
     config.tab = env.GOOGLE_SHEET_TAB || 'NHI高血脂個案';
   } else if (mode === 'APPS_SCRIPT') {
+    if (typeof env.PHCEP_PATIENT_APPS_SCRIPT_URL !== 'string' ||
+        env.PHCEP_PATIENT_APPS_SCRIPT_URL !== env.PHCEP_PATIENT_APPS_SCRIPT_URL.trim()) {
+      throw new Error('Configure PHCEP_PATIENT_APPS_SCRIPT_URL.');
+    }
     let url;
     try {
       url = new URL(env.PHCEP_PATIENT_APPS_SCRIPT_URL);
@@ -83,9 +87,13 @@ function configuration(env = process.env) {
       throw new Error('Invalid PHCEP_PATIENT_APPS_SCRIPT_URL.');
     }
     const secret = env.PATIENT_APPS_SCRIPT_SIGNING_SECRET;
-    if (!secret || secret.length < 32 || /REPLACE/i.test(secret) ||
-        secret === config.token) {
-      throw new Error('Configure a distinct PATIENT_APPS_SCRIPT_SIGNING_SECRET.');
+    if (!validSecret(secret, 32) ||
+        !distinctSecret(secret, config.token, env.LINE_CHANNEL_SECRET, env.GATEWAY_SIGNING_SECRET)) {
+      throw new Error('Configure a distinct, valid PATIENT_APPS_SCRIPT_SIGNING_SECRET.');
+    }
+    if (typeof env.PHCEP_APPS_SCRIPT_URL === 'string' &&
+        env.PHCEP_APPS_SCRIPT_URL.trim() === url.href) {
+      throw new Error('PHCEP_PATIENT_APPS_SCRIPT_URL must be separate from the LINE deployment.');
     }
     config.url = url.href;
     config.signingSecret = secret;

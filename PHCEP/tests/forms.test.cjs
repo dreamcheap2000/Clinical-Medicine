@@ -363,6 +363,8 @@ function environment(options = {}) {
     phcepFail_: code => { const error = new Error(code); error.phcepCode = code; throw error; },
     phcepLiteral_: value => /^[=+\-@]/.test(String(value)) ? "'" + value : String(value),
     phcepProperty_: (key, aliases = []) => properties.get(key) || aliases.map(alias => properties.get(alias)).find(Boolean) || '',
+    phcepValidSecret_: (value, minimum = 1) =>
+      typeof value === 'string' && value.length >= minimum && !/\s/.test(value) && !/REPLACE/i.test(value),
     phcepPush_: (key, recipient, messages) => {
       assert.equal(locked, true, 'push without lock');
       pushes.push({ key, recipient, messages });
@@ -638,6 +640,10 @@ test('authorized configuration validation exposes missing property names only an
   env.properties.set('GATEWAY_SIGNING_SECRET', 'short');
   assert.ok(env.context.validatePHCEPConfiguration().missing.includes('GATEWAY_SIGNING_SECRET'));
   assert.throws(() => env.context.setupPHCEP(), /Configure distinct/);
+  env.properties.set('GATEWAY_SIGNING_SECRET', 'x'.repeat(16) + ' ' + 'x'.repeat(16));
+  assert.ok(env.context.validatePHCEPConfiguration().missing.includes('GATEWAY_SIGNING_SECRET'));
+  env.properties.set('GATEWAY_SIGNING_SECRET', 'REPLACE_' + 'x'.repeat(32));
+  assert.ok(env.context.validatePHCEPConfiguration().missing.includes('GATEWAY_SIGNING_SECRET'));
 });
 
 test('configured spreadsheet wins, legacy form URL is migrated and preserved', () => {

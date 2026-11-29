@@ -4,6 +4,14 @@ var PHCEP_DRIVE_BROWSE_ = '📂 更多 Drive 檔案／更新檔案庫';
 var PHCEP_DRIVE_REFRESH_ = '📁 更新 Drive 檔案選單（只更新，不發送）';
 var PHCEP_DRIVE_SEARCH_ = 'Drive搜尋 (關鍵字)';
 
+function phcepReplyFolderId_() {
+  var configured = phcepProperty_('REPLY_LIBRARY_FOLDER_ID');
+  if (configured && !/^[A-Za-z0-9_-]{10,200}$/.test(configured)) {
+    throw new Error('REPLY_LIBRARY_FOLDER_ID is invalid.');
+  }
+  return configured || PHCEP_REPLY_FOLDER_;
+}
+
 function phcepDriveSearchColumn_(sheet) {
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   if (headers.filter(function(value) { return value === PHCEP_DRIVE_SEARCH_; }).length > 1) {
@@ -75,14 +83,15 @@ function phcepRefreshDriveLibrary_(ss) {
   if (!sheet) throw new Error('Run migratePHCEPLayout first.');
   var previous = {};
   phcepDriveItems_(ss).forEach(function(item) { previous[item.id] = item; });
-  var pending = [{ folder: DriveApp.getFolderById(PHCEP_REPLY_FOLDER_), path: 'LINE' }];
+  var rootId = phcepReplyFolderId_();
+  var pending = [{ folder: DriveApp.getFolderById(rootId), path: 'LINE' }];
   var seenFolders = {}, seenFiles = {}, rows = [], folders = 0, started = Date.now(), indexedAt = new Date();
   while (pending.length) {
     if (++folders > 200 || Date.now() - started > 120000) throw new Error('Drive library exceeds 200 folders / 120 seconds; no catalogue changes saved.');
     var current = pending.shift();
     var folder = current.folder;
     if (folder.isTrashed()) {
-      if (folder.getId() === PHCEP_REPLY_FOLDER_) throw new Error('LINE folder is trashed; old index retained.');
+      if (folder.getId() === rootId) throw new Error('LINE folder is trashed; old index retained.');
       continue;
     }
     if (seenFolders[folder.getId()]) continue;
@@ -210,6 +219,7 @@ function phcepDriveChoices_(message, items, qa, importance) {
 function phcepReplyFile_(id) {
   var file = DriveApp.getFileById(id);
   if (file.isTrashed() || file.getMimeType() === 'application/vnd.google-apps.shortcut') throw new Error('Unavailable file.');
+  var rootId = phcepReplyFolderId_();
   var pending = [], seen = {}, checked = 0;
   var parents = file.getParents();
   while (parents.hasNext()) pending.push(parents.next());
@@ -217,7 +227,7 @@ function phcepReplyFile_(id) {
     if (++checked > 200) throw new Error('Cannot verify file ancestry.');
     var folder = pending.shift();
     if (folder.isTrashed() || seen[folder.getId()]) continue;
-    if (folder.getId() === PHCEP_REPLY_FOLDER_) return file;
+    if (folder.getId() === rootId) return file;
     seen[folder.getId()] = true;
     var ancestors = folder.getParents();
     while (ancestors.hasNext()) pending.push(ancestors.next());

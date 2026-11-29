@@ -51,6 +51,7 @@ function server() {
   folder('outside', 'Outside');
   folder('nested', 'Nested', ['group']);
   const context = vm.createContext({
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }) },
     phcepAuthorizeClinician_() {
       state.authCalls++;
       if (!state.authorized) throw new Error('Trusted clinician required.');

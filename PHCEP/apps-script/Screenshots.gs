@@ -1,8 +1,17 @@
 const PHCEP_SCREENSHOT_FOLDER_ID_ = '1Jk4N829WWcbFOVMDitXOVU5oTLSwch-c';
 const PHCEP_SCREENSHOT_MAX_BYTES_ = 5 * 1024 * 1024;
 
+function phcepScreenshotFolderId_() {
+  const configured = String(PropertiesService.getScriptProperties()
+    .getProperty('SCREENSHOT_FOLDER_ID') || '').trim();
+  if (configured && !/^[A-Za-z0-9_-]{10,200}$/.test(configured)) {
+    throw new Error('SCREENSHOT_FOLDER_ID is invalid.');
+  }
+  return configured || PHCEP_SCREENSHOT_FOLDER_ID_;
+}
+
 function phcepScreenshotRoot_() {
-  const folder = DriveApp.getFolderById(PHCEP_SCREENSHOT_FOLDER_ID_);
+  const folder = DriveApp.getFolderById(phcepScreenshotFolderId_());
   if (folder.isTrashed()) throw new Error('LINE 資料夾已在垃圾桶，請先還原。');
   return folder;
 }

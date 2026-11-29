@@ -6,6 +6,11 @@ All IDs/URLs returned by setup come from the authorized operator's actual accoun
 The clinical frontend (`app.js`, `index.html`, `style.css`) and reference documents
 are unchanged. The Central/Peripheral **clinical** route is unrelated to backend mode.
 
+New clinician or operator? Start with the [PHCEP Operations Workbook](WORKBOOK.md).
+It contains a role-based quick start, end-to-end use cases, every secret/property
+name, deployment checklists, safe diagnostics, and the Spring Boot migration plan.
+This README remains the implementation-level reference.
+
 For the independent multi-clinic NHI/Edge pilot, see
 [`nhi-cloud/`](nhi-cloud/README.md). It is separate from this LINE gateway and
 requires its own service, database, OAuth client and approved clinic onboarding.
@@ -49,11 +54,13 @@ diagnosis, CDR scoring, reply, mirroring, or automatic backend failover.
 
 ## Canonical source and prerequisites
 
-Upload **only** the `.gs` files and `appsscript.json` inside `PHCEP/apps-script/`
-to the verified PHCEP Apps Script project. Do not upload the four `.gs.txt` reference
-files, `PHCEP/appsscript.json`, tests, gateway, or Java source. Do not combine this
-project with the unrelated top-level `apps-script/` project: its endpoints, triggers,
-workflow, and auto-reply behavior are not the PHCEP contract.
+Upload **only** the allowlisted `.gs` files, `ScreenshotInbox.html`, and
+`appsscript.json` inside `PHCEP/apps-script/` to the verified PHCEP Apps Script
+project. The authoritative upload list is in `.claspignore` and the deployment
+runners. Do not upload the four `.gs.txt` reference files, `PHCEP/appsscript.json`,
+tests, gateway, or Java source. Do not combine this project with the unrelated
+top-level `apps-script/` project: its endpoints, triggers, workflow, and
+auto-reply behavior are not the PHCEP contract.
 
 Use Node 22+ for the gateway, Java 17+ and Maven 3.6.3+ for Spring.
 The Spring module pins its release in `PHCEP/spring-boot/pom.xml`; dependency

@@ -32,7 +32,10 @@ test('configuration rejects unsafe URLs, invalid mode and shared secrets', () =>
     'https://script.google.com/macros/s/TEST/exec?secret=x'])
     assert.throws(() => configuration({ ...env, PHCEP_APPS_SCRIPT_URL: url }));
   assert.throws(() => configuration({ ...env, PHCEP_BACKEND_MODE: 'MIRROR' }));
+  assert.throws(() => configuration({ ...env, PHCEP_APPS_SCRIPT_URL: ` ${env.PHCEP_APPS_SCRIPT_URL} ` }));
   assert.throws(() => configuration({ ...env, LINE_CHANNEL_SECRET: signingSecret }));
+  assert.throws(() => configuration({ ...env, LINE_CHANNEL_SECRET: ' REPLACE_WITH_SECRET ' }));
+  assert.throws(() => configuration({ ...env, GATEWAY_SIGNING_SECRET: 'REPLACE_' + 'x'.repeat(32) }));
 });
 test('both modes route once to their configured destination', async () => {
   for (const mode of ['APPS_SCRIPT', 'SPRING_BOOT']) {

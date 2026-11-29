@@ -2,6 +2,12 @@
 
 Primary Health Care Electronic Program (PHCEP) for Taiwan Core IG ICD-10 & NHI reference.
 
+For PHCEP clinicians, operators, and deployers, use the
+[PHCEP Operations Workbook](PHCEP/WORKBOOK.md). It contains the approved use cases,
+role-based quick start, component map, secret/property inventory, deployment
+checklists, troubleshooting, rotation, and Spring Boot rollout plan. Credential
+values are not stored in the workbook.
+
 ## 🌐 GitHub Page
 
 **Live site:** [https://dreamcheap2000.github.io/Clinical-Medicine/](https://dreamcheap2000.github.io/Clinical-Medicine/)

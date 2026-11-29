@@ -292,6 +292,19 @@ test('configuration fails closed for placeholder tokens and invalid backend URLs
     PHCEP_PATIENT_APPS_SCRIPT_URL: 'https://example.invalid/',
     PATIENT_APPS_SCRIPT_SIGNING_SECRET: 'synthetic-separate-backend-signing-key'
   }));
+  assert.throws(() => configuration({
+    PATIENT_API_TOKEN: token, PATIENT_BACKEND: 'APPS_SCRIPT',
+    PHCEP_PATIENT_APPS_SCRIPT_URL: ' https://script.google.com/macros/s/synthetic/exec ',
+    PATIENT_APPS_SCRIPT_SIGNING_SECRET: 'synthetic-separate-backend-signing-key'
+  }));
+  assert.throws(() => configuration({
+    PATIENT_API_TOKEN: token, PATIENT_BACKEND: 'APPS_SCRIPT',
+    LINE_CHANNEL_SECRET: 'synthetic-line-secret',
+    GATEWAY_SIGNING_SECRET: 'synthetic-gateway-secret-at-least-32-chars',
+    PHCEP_APPS_SCRIPT_URL: 'https://script.google.com/macros/s/same-deployment/exec',
+    PHCEP_PATIENT_APPS_SCRIPT_URL: 'https://script.google.com/macros/s/same-deployment/exec',
+    PATIENT_APPS_SCRIPT_SIGNING_SECRET: 'synthetic-gateway-secret-at-least-32-chars'
+  }));
 });
 
 test('reverse routes authorize, validate sparse payloads, project responses and reject unavailable writers', async t => {

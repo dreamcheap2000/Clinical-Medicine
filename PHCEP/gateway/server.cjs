@@ -1,11 +1,13 @@
 'use strict';
 const http = require('node:http');
 const crypto = require('node:crypto');
+const { validSecret } = require('./config-secrets.cjs');
 
 const MAX_BYTES = 1024 * 1024;
 const MAX_RESPONSE_BYTES = 16384;
 
 function configuredUrl(value, mode) {
+  if (typeof value !== 'string' || value !== value.trim()) throw new Error('Invalid backend URL');
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash)
     throw new Error('Invalid backend URL');
@@ -25,9 +27,12 @@ function configuration(env = process.env) {
     mode === 'APPS_SCRIPT' ? 'PHCEP_APPS_SCRIPT_URL' : 'PHCEP_SPRING_BOOT_URL'];
   const missing = required.filter(name => !env[name]);
   if (missing.length) throw new Error(`Missing configuration: ${missing.join(', ')}`);
-  if (env.GATEWAY_SIGNING_SECRET.length < 32 ||
+  if (!validSecret(env.LINE_CHANNEL_SECRET)) {
+    throw new Error('LINE_CHANNEL_SECRET must be a nonblank credential without whitespace or placeholders');
+  }
+  if (!validSecret(env.GATEWAY_SIGNING_SECRET, 32) ||
       env.GATEWAY_SIGNING_SECRET === env.LINE_CHANNEL_SECRET)
-    throw new Error('GATEWAY_SIGNING_SECRET must be distinct and at least 32 characters');
+    throw new Error('GATEWAY_SIGNING_SECRET must be distinct, valid and at least 32 characters');
   const config = {
     mode, lineSecret: env.LINE_CHANNEL_SECRET, signingSecret: env.GATEWAY_SIGNING_SECRET,
     url: configuredUrl(env[required[2]], mode)

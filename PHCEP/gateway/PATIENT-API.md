@@ -339,8 +339,11 @@ must possess its bearer credential. The credential is not embedded in the script
 
 ## D. Updated Tampermonkey configuration
 
-The local userscript is `nhivpn/NHI_High_Risk_Hyperlipidemia.user.js` in the parent
-workspace, outside this GitHub repository. Its configured values are:
+The reviewed Render userscript is
+[`../nhi-cloud/vendor/NHI_High_Risk_Hyperlipidemia.user.js`](../nhi-cloud/vendor/NHI_High_Risk_Hyperlipidemia.user.js).
+The NHI Clinic Cloud build reads this pinned snapshot only to change transport and
+does not alter the Render userscript. For the Render prototype, install the
+reviewed vendor file directly in Tampermonkey. Its configured values are:
 
 ```js
 // @connect      clinical-medicine.onrender.com

@@ -5,8 +5,9 @@ function phcepJson_(result) {
 
 function phcepAuthenticate_(e) {
   var secret = phcepProperty_('GATEWAY_SIGNING_SECRET');
-  var lineSecret = phcepProperty_('LINE_CHANNEL_SECRET');
-  if (secret.length < 32 || !lineSecret || secret === lineSecret) phcepFail_('CONFIGURATION');
+  var lineSecret = phcepProperty_('LINE_CHANNEL_SECRET', ['CHANNEL_SECRET']);
+  if (!phcepValidSecret_(secret, 32) || !phcepValidSecret_(lineSecret) ||
+      secret === lineSecret) phcepFail_('CONFIGURATION');
   var envelope;
   try {
     envelope = JSON.parse(e.postData.contents);

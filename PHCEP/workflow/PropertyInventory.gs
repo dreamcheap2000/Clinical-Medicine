@@ -1,9 +1,11 @@
-// Copy into either Apps Script project as PropertyInventory.gs, then run
+// Copy into any PHCEP-related Apps Script project as PropertyInventory.gs, then run
 // printPropertyInventory from the editor. Read-only; no values are logged.
-// Run separately in PHCEP LINE and NHI: property stores are project-specific.
+// Run separately in PHCEP LINE, NHI, Screenshot Drop and other helpers:
+// property stores are project-specific.
 function printPropertyInventory() {
   const uses = {
     LINE_CHANNEL_SECRET: 'LINE webhook verification. Must match Render LINE_CHANNEL_SECRET.',
+    CHANNEL_SECRET: 'Legacy alias for LINE_CHANNEL_SECRET.',
     GATEWAY_SIGNING_SECRET: 'Verifies signed LINE envelopes from Render. Must match Render GATEWAY_SIGNING_SECRET.',
     LINE_CHANNEL_ACCESS_TOKEN: 'Sends replies/messages through LINE Messaging API.',
     CHANNEL_ACCESS_TOKEN: 'Legacy alias for LINE_CHANNEL_ACCESS_TOKEN.',
@@ -14,15 +16,41 @@ function printPropertyInventory() {
     TRUSTED_EDITOR_EMAILS: 'Allowlist of clinicians authorized to perform protected PHCEP actions.',
     CDR_FORM_ID: 'Google Form identifier for the CDR workflow.',
     CDR_FORM_URL: 'Link to the CDR Google Form.',
+    CDR_LINE_ITEM_ID: 'CDR form item used to store the correlated LINE user ID.',
+    CDR_TOKEN_ITEM_ID: 'CDR form item used to correlate the signed invitation token.',
+    CDR_RESPONSE_SHEET_ID: 'Actual CDR response-sheet ID discovered by setup.',
+    CDR_PROVISION_STAGE: 'Setup-managed CDR provisioning state.',
+    CDR_PROVISION_STEP: 'Setup-managed resumable CDR construction step.',
+    CDR_RAW_RESPONSE_BACKUP_ID: 'Backup sheet ID before disabling linked raw form responses.',
+    CDR_RAW_RESPONSES_DISABLED: 'True after the managed raw-response destination is disabled.',
     VITALS_FORM_ID: 'Google Form identifier for daily vitals collection.',
     VITALS_FORM_URL: 'Link to the daily vitals Google Form.',
+    VITALS_LINE_ITEM_ID: 'Vitals form item used to store the correlated LINE user ID.',
+    VITALS_TOKEN_ITEM_ID: 'Vitals form item used to correlate the signed invitation token.',
+    VITALS_RESPONSE_SHEET_ID: 'Actual vitals response-sheet ID discovered by setup.',
+    VITALS_PROVISION_STAGE: 'Setup-managed vitals provisioning state.',
+    VITALS_PROVISION_STEP: 'Setup-managed resumable vitals construction step.',
+    VITALS_RAW_RESPONSE_BACKUP_ID: 'Backup sheet ID before disabling linked raw form responses.',
+    VITALS_RAW_RESPONSES_DISABLED: 'True after the managed raw-response destination is disabled.',
+    GOOGLE_FORM_URL: 'Legacy alias for the CDR form URL.',
+    GOOGLE_FORM_BASE_URL: 'Legacy alias for the CDR form URL.',
     CLINICIAN_SEND_ON_EDIT: 'Enables or disables sending when the clinician edits the designated operation column.',
     AI_CURATED_QA_OPT_IN: 'Opt-in for AI-assisted curated question/answer suggestions.',
     PHCEP_SUGGESTION_LIMIT: 'Limits the number of PHCEP suggestions.',
+    REPLY_LIBRARY_FOLDER_ID: 'Optional Drive folder ID override for the PHCEP reply library.',
     NHI_PATIENT_SHEET_ID: 'NHI patient spreadsheet, used by the bound web app when no spreadsheet UI is active.',
     NHI_PATIENT_LAST_ROW_ID: 'Monotonic NHI rowId counter. Do not reset or manually reuse IDs.',
     NHI_GATEWAY_SIGNING_SECRET: 'Verifies NHI API envelopes. Must match Render PATIENT_APPS_SCRIPT_SIGNING_SECRET.',
-    NHI_PATIENT_SHEET_TAB: 'Legacy importer setting; the current bound script uses the NHI tab name in code.'
+    NHI_PATIENT_SHEET_TAB: 'Legacy importer setting; the current bound script uses the NHI tab name in code.',
+    HAH_DATA_ENABLED: 'Explicit opt-in for HaH operations in the bound NHI project.',
+    SCREENSHOT_OWNER_EMAIL: 'Exact owner account for the owner-only Screenshot Drop web app.',
+    SCREENSHOT_FOLDER_ID: 'Optional LINE folder ID override for Screenshot Drop; defaults only for the reviewed project.',
+    CGU_API_KEY: 'Optional Screenshot Drop campus model credential.',
+    CGU_MODEL: 'Screenshot Drop selected model ID.',
+    SCREENSHOT_GOOGLE_MODELS: 'Cached Google model IDs; not a credential and safe to rebuild.',
+    SCREENSHOT_MEMORY_SHEET_ID: 'Private Screenshot Drop AI-memory spreadsheet ID.',
+    STROKE_SYNTHETIC_SPREADSHEET_ID: 'Synthetic-only stroke-sheet prototype spreadsheet ID.',
+    PROPERTY_BACKUP_OWNER_EMAIL: 'Owner gate used by the encrypted Script Property backup helper.'
   };
   const props = PropertiesService.getScriptProperties().getProperties();
   const entries = Object.keys(uses).sort().map(function(name) {
@@ -67,7 +95,10 @@ function printPropertyInventory() {
       GOOGLE_SERVICE_ACCOUNT_JSON: 'Google credentials for direct Sheets mode only; unused in APPS_SCRIPT mode.',
       GOOGLE_SHEET_ID: 'Spreadsheet ID for direct Sheets mode only.',
       GOOGLE_SHEET_TAB: 'Worksheet name for direct Sheets mode only.',
-      GOOGLE_API_KEY: 'Not used by the current patient gateway.',
+      HAH_API_ENABLED: 'Separately gates HaH routes after the Apps Script patient backend is enabled.',
+      LOCAL_PATIENT_ENABLED: 'Explicit gate for the workstation-local patient bridge.',
+      LOCAL_HAH_ENABLED: 'Explicit HaH gate for the workstation-local bridge.',
+      GOOGLE_API_KEY: 'Not used by the patient gateway or PHCEP transport.',
       PORT: 'Render-provided listening port.'
     },
     renderNotice: 'Reference only: Apps Script cannot read or verify Render environment variables.'

@@ -28,6 +28,8 @@ test('validator accepts both explicit modes and requires each relevant variable'
     { LINE_CHANNEL_SECRET: '   ' },
     { GATEWAY_SIGNING_SECRET: 'x'.repeat(31) },
     { GATEWAY_SIGNING_SECRET: ' '.repeat(32) },
+    { GATEWAY_SIGNING_SECRET: 'REPLACE_' + 'x'.repeat(32) },
+    { GATEWAY_SIGNING_SECRET: 'x'.repeat(16) + ' ' + 'x'.repeat(16) },
     { LINE_CHANNEL_SECRET: env.GATEWAY_SIGNING_SECRET },
     { PHCEP_BACKEND_MODE: 'MIRROR' }
   ]) assert.equal(passes({ ...env, ...overrides }), false);
@@ -79,6 +81,12 @@ test('CLI is read-only, deterministic, returns exit status, and never prints val
 test('patient preflight is opt-in and reports static guidance only', () => {
   assert.equal(passes({ ...env, PATIENT_API_ENABLED: 'false' }), true);
   assert.equal(passes({ ...env, PATIENT_API_ENABLED: 'yes' }), false);
+  assert.equal(passes({ ...env, HAH_API_ENABLED: 'yes' }), false);
+  assert.equal(passes({ ...env, HAH_API_ENABLED: 'true' }), false);
+  assert.equal(passes({ ...env, PATIENT_API_ENABLED: 'true',
+    PATIENT_BACKEND: 'APPS_SCRIPT', PATIENT_API_TOKEN: 'x'.repeat(32),
+    PHCEP_PATIENT_APPS_SCRIPT_URL: 'https://script.google.com/macros/s/PATIENT/exec',
+    PATIENT_APPS_SCRIPT_SIGNING_SECRET: 'y'.repeat(32), HAH_API_ENABLED: 'true' }), true);
   const results = validate({ ...env, PATIENT_API_ENABLED: 'true',
     PATIENT_API_TOKEN: 'synthetic-private' });
   assert.equal(results.some(([name, ok]) => name === 'PATIENT_API_CONFIGURATION' && !ok), true);

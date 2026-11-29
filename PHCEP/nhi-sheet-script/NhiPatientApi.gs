@@ -30,7 +30,8 @@ function doPost(e) {
       nhiApiError_(400, 'INVALID_ENVELOPE');
     }
     const secret = PropertiesService.getScriptProperties().getProperty('NHI_GATEWAY_SIGNING_SECRET');
-    if (!secret || secret.length < 32) nhiApiError_(503, 'SIGNING_NOT_CONFIGURED');
+    if (!secret || secret.length < 32 || /\s/.test(secret) || /REPLACE/i.test(secret))
+      nhiApiError_(503, 'SIGNING_NOT_CONFIGURED');
     if (envelope.version !== 1 || !Number.isSafeInteger(envelope.timestamp) ||
         Math.abs(Date.now() - envelope.timestamp) > 120000 ||
         typeof envelope.nonce !== 'string' || !/^[a-zA-Z0-9-]{20,80}$/.test(envelope.nonce) ||
