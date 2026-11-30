@@ -86,6 +86,20 @@ class ManualDeployTests(unittest.TestCase):
     def run_report(self):
         return runner.run(self.env, self.google)
 
+    def test_screenshot_server_and_html_are_uploaded_as_utf8_sources(self):
+        files = runner.local_content()
+        server = next(file for file in files if file["name"] == "Screenshots")
+        drafts = next(file for file in files if file["name"] == "ScreenshotDrafts")
+        canvas = next(file for file in files if file["name"] == "CanvasFormat")
+        html = next(file for file in files if file["name"] == "ScreenshotInbox")
+        self.assertEqual("SERVER_JS", server["type"])
+        self.assertEqual((runner.SOURCE / "ScreenshotDrafts.gs").read_text(encoding="utf-8"), drafts["source"])
+        self.assertEqual((runner.SOURCE / "CanvasFormat.gs").read_text(encoding="utf-8"), canvas["source"])
+        self.assertEqual("HTML", html["type"])
+        self.assertEqual((runner.SOURCE / "Screenshots.gs").read_text(encoding="utf-8"), server["source"])
+        self.assertEqual((runner.SOURCE / "ScreenshotInbox.html").read_text(encoding="utf-8"), html["source"])
+        self.assertEqual("appsscript", files[-1]["name"])
+
     def test_branch_and_confirmation_fail_without_any_google_calls(self):
         for key, value, blocker in (
             ("GITHUB_REF", "refs/heads/feature", "MAIN_ONLY"),
@@ -275,8 +289,12 @@ class ManualDeployTests(unittest.TestCase):
             output = Path(directory) / "report.json"
             summary = Path(directory) / "summary"
             runner.write_report(self.run_report(), output, summary)
-            self.assertNotIn(secret, output.read_text() + summary.read_text())
-            self.assertEqual(0o600, output.stat().st_mode & 0o777)
+            self.assertNotIn(
+                secret,
+                output.read_text(encoding="utf-8") + summary.read_text(encoding="utf-8"),
+            )
+            if os.name == "posix":
+                self.assertEqual(0o600, output.stat().st_mode & 0o777)
 
     def test_unknown_is_not_zero(self):
         self.assertIsNone(runner.inventory(None))

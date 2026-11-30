@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PHCEP EVT Network Plan</title>
+  <link rel="stylesheet" href="./evt-network.css">
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <div>
+        <p class="eyebrow">PHCEP EVT network planning</p>
+        <h1>臺北市立聯合醫院 EVT 跨院區協作藍圖</h1>
+        <p class="subtitle">Taipei City Hospital multi-branch coordination, capability and angio-readiness workbook</p>
+      </div>
+      <div class="badges" aria-label="Safety status">
+        <span class="badge draft">Draft / 規劃草案</span>
+        <span class="badge safe">No PHI / 不輸入個案資料</span>
+        <span class="badge stop">Not an emergency hotline</span>
+      </div>
+    </header>
+
+    <section class="notice" role="note">
+      <strong>此頁只提供非個資的服務說明與制度規劃，不是正式院方政策、緊急聯絡或實際個案接受管道。</strong>
+      <p>正式 EVT 通訊、轉診與決策仍應依院方現行電話、SSO、HIS/PACS 與核准流程。不得在此頁輸入姓名、病歷號、電話、影像、訊息內容或臨床時間。</p>
+    </section>
+
+    <nav class="section-nav" aria-label="EVT network sections">
+      <a href="#overview">服務能力</a>
+      <a href="#communication">協作流程</a>
+      <a href="#equipment">器材與血管攝影室</a>
+      <a href="#rollout">導入計畫</a>
+      <a href="#use">醫護人員如何使用</a>
+    </nav>
+
+    <section class="toolbar" aria-label="Page actions">
+      <button type="button" id="copy-summary">複製非個資服務摘要</button>
+      <button type="button" onclick="window.print()">列印規劃頁</button>
+      <a class="button-link" href="../workflow/EVT_NETWORK_WORKBOOK.md" target="_blank" rel="noopener">完整工作簿 ↗</a>
+      <span id="page-message" role="status" aria-live="polite"></span>
+    </section>
+
+    <section id="overview" class="card-grid">
+      <article class="card lead-card">
+        <p class="eyebrow">Proposed service lead</p>
+        <h2 id="principal-title">載入建議中…</h2>
+        <p id="principal-expertise"></p>
+        <p class="muted" id="principal-disclaimer"></p>
+      </article>
+      <article class="card">
+        <h2>這個系統能做什麼</h2>
+        <ul id="capability-list" class="check-list"></ul>
+      </article>
+      <article class="card">
+        <h2>這個系統不會做什麼</h2>
+        <ul class="limit-list">
+          <li>不自動判定 EVT 適應症、接受個案或安排治療。</li>
+          <li>不替代電話 read-back、主治醫師、神經外科或院方正式流程。</li>
+          <li>不在 GitHub、Render、LINE 或一般 Google Sheet 處理急症個資或影像。</li>
+          <li>不將「已讀」顯示當成接收中心承諾或已安排轉院。</li>
+        </ul>
+      </article>
+    </section>
+
+    <section class="section-block" id="communication">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Cross-branch workflow</p>
+          <h2>跨院區溝通：每一步都有負責人與明確意義</h2>
+        </div>
+        <p class="muted">真實系統必須使用院方 SSO、權限、交易式資料庫、PACS 參照與電話備援。</p>
+      </div>
+      <div id="workflow-states" class="workflow"></div>
+      <div class="two-column">
+        <article class="card">
+          <h3>來源院區的最少操作</h3>
+          <ol class="numbered">
+            <li>在院方系統確認病人／就診識別。</li>
+            <li>完成核准的最低必要會診資料，區分未知、待確認與否定。</li>
+            <li>送出一次版本化請求，並同步依院方流程電話通報。</li>
+            <li>追蹤已讀、待補資訊、臨床決定與接收狀態。</li>
+            <li>結果不明時先查看目前版本，不直接重複送出。</li>
+          </ol>
+        </article>
+        <article class="card">
+          <h3>接收／EVT team 的最少操作</h3>
+          <ol class="numbered">
+            <li>以院方身分確認角色與 on-call 狀態。</li>
+            <li>先標示已讀，再由 principal / deputy 或授權醫師臨床複核。</li>
+            <li>明確記錄接受、需補資料、替代路徑或拒絕原因。</li>
+            <li>分開確認接收院區、血管攝影室、團隊、轉運與抵達。</li>
+            <li>用核准電話流程 read-back；不依賴單一通知管道。</li>
+          </ol>
+        </article>
+      </div>
+      <div id="role-cards" class="role-grid"></div>
+    </section>
+
+    <section class="section-block" id="equipment">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Capability and readiness</p>
+          <h2>EVT / 神經血管介入工具與血管攝影室盤點</h2>
+        </div>
+        <p class="muted">以下是工具種類與設備欄位模板，不代表特定院區、房間、品牌或庫存已確認。</p>
+      </div>
+      <div class="two-column">
+        <article class="card">
+          <h3>介入器材類別</h3>
+          <ul id="tool-list" class="compact-list"></ul>
+          <p class="muted">品牌、尺寸、庫存、批號與 IFU 需由院方受控系統管理；使用必須依核准適應症、權限與個案評估。</p>
+        </article>
+        <article class="card">
+          <h3>血管攝影機／房間驗證欄位</h3>
+          <ul id="machine-list" class="compact-list"></ul>
+          <p class="muted">公開頁只顯示廣義狀態；實際房間識別、維護、服務時間與停機資料由放射／生醫工程內部管理。</p>
+        </article>
+      </div>
+      <article class="card template-card">
+        <h3>跨院區設定模板</h3>
+        <p>院方管理版必須逐院區填入：院區角色、EVT 時段、接收容量、備援院區、血管攝影室、器材類別、值班與內部聯絡來源。</p>
+        <dl id="branch-template" class="kv-list"></dl>
+        <p class="warning-text">此公開頁故意不含實際院區名稱、電話、值班表或機器狀態。</p>
+      </article>
+    </section>
+
+    <section class="section-block" id="rollout">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Implementation roadmap</p>
+          <h2>從規劃到受控試辦</h2>
+        </div>
+        <p class="muted">只有在臨床、資訊、資安、個資與營運核准後，才進入真實病人試辦。</p>
+      </div>
+      <div id="phase-list" class="phase-list"></div>
+    </section>
+
+    <section class="section-block" id="use">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">How to use this PHCEP page</p>
+          <h2>不同人員的使用方式</h2>
+        </div>
+      </div>
+      <div class="use-grid">
+        <article class="card">
+          <h3>分院醫師</h3>
+          <p>閱讀能力摘要與協作狀態意義，確認何時需要啟動院方電話流程；真實會診仍在內部系統完成。</p>
+        </article>
+        <article class="card">
+          <h3>護理／轉運／急診</h3>
+          <p>掌握已讀、接受、出發、抵達與備援的差異，使用核准交接表與 read-back，不在公開頁留言。</p>
+        </article>
+        <article class="card">
+          <h3>放射／血管攝影／生醫</h3>
+          <p>以設備盤點清單建立內部房間、維修、替代與器材類別資料；公開頁不顯示敏感營運細節。</p>
+        </article>
+        <article class="card">
+          <h3>資訊／資安／品管</h3>
+          <p>依完整工作簿建立 SSO、branch RBAC、交易式資料庫、版本／重試、稽核、停機、備份與指標。</p>
+        </article>
+      </div>
+    </section>
+
+    <footer>
+      <p id="footer-version"></p>
+      <p>Planning only. No case entry, no emergency message, no live branch availability, no automatic clinical decision.</p>
+    </footer>
+  </main>
+  <script src="./evt-network.js"></script>
+</body>
+</html>

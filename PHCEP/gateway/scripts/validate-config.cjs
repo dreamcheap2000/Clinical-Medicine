@@ -1,15 +1,16 @@
 'use strict';
 const { configuredUrl } = require('../server.cjs');
+const { validSecret } = require('../config-secrets.cjs');
 
 function validate(env = process.env) {
   const mode = env.PHCEP_BACKEND_MODE;
+  let patientValid = null;
   const results = [
-    ['LINE_CHANNEL_SECRET', typeof env.LINE_CHANNEL_SECRET === 'string' &&
-      env.LINE_CHANNEL_SECRET.trim().length > 0, 'required non-blank value'],
-    ['GATEWAY_SIGNING_SECRET', typeof env.GATEWAY_SIGNING_SECRET === 'string' &&
-      env.GATEWAY_SIGNING_SECRET.trim().length >= 32 &&
+    ['LINE_CHANNEL_SECRET', validSecret(env.LINE_CHANNEL_SECRET),
+      'required non-placeholder value without whitespace'],
+    ['GATEWAY_SIGNING_SECRET', validSecret(env.GATEWAY_SIGNING_SECRET, 32) &&
       env.GATEWAY_SIGNING_SECRET !== env.LINE_CHANNEL_SECRET,
-    'at least 32 characters and distinct from LINE_CHANNEL_SECRET'],
+    'at least 32 characters, non-placeholder, no whitespace and distinct from LINE_CHANNEL_SECRET'],
     ['PHCEP_BACKEND_MODE', ['APPS_SCRIPT', 'SPRING_BOOT'].includes(mode),
       'explicitly set APPS_SCRIPT or SPRING_BOOT']
   ];
@@ -32,13 +33,22 @@ function validate(env = process.env) {
     results.push(['PATIENT_API_ENABLED', ['true', 'false'].includes(env.PATIENT_API_ENABLED),
       'true or false; default disabled']);
     if (env.PATIENT_API_ENABLED === 'true') {
-      let valid = false;
       try {
         require('../patient-api.cjs').configuration(env);
-        valid = true;
+        patientValid = true;
       } catch { /* Only static guidance is reported, never credentials. */ }
-      results.push(['PATIENT_API_CONFIGURATION', valid,
+      if (patientValid === null) patientValid = false;
+      results.push(['PATIENT_API_CONFIGURATION', patientValid,
         'configure a separate clinician token and the selected patient backend variables']);
+    }
+  }
+  if (env.HAH_API_ENABLED) {
+    const explicit = ['true', 'false'].includes(env.HAH_API_ENABLED);
+    results.push(['HAH_API_ENABLED', explicit, 'true or false; default disabled']);
+    if (env.HAH_API_ENABLED === 'true') {
+      results.push(['HAH_API_CONFIGURATION',
+        patientValid === true && env.PATIENT_BACKEND === 'APPS_SCRIPT',
+        'requires PATIENT_API_ENABLED=true and PATIENT_BACKEND=APPS_SCRIPT']);
     }
   }
   return results;

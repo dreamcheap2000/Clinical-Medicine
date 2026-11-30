@@ -25,3 +25,4 @@ __pycache__/
 .clasprc.json
 apps-script/.clasp.json
 qa_pairs_with_embeddings.json
+PHCEP/CGU_API_key

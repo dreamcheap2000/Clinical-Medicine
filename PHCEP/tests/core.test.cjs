@@ -31,7 +31,7 @@ function environment() {
     locked: false, releases: 0, failLock: false, requests: [],
     files: [], folderAccess: 'PRIVATE', pushCode: 200, pushHeaders: {},
     failProfile: false, flushes: 0, failWrite: null, validations: {},
-    pushBody: '{}', failPush: false
+    pushBody: '{}', failPush: false, exactFinds: []
   };
   function sheet(name, columns) {
     const data = [Array.from({ length: columns }, (_, i) => `Header ${i}`)];
@@ -56,6 +56,24 @@ function environment() {
         return {
           getValues: () => Array.from({ length: height }, (_, r) =>
             Array.from({ length: width }, (_, c) => data[row - 1 + r]?.[column - 1 + c] ?? '')),
+          createTextFinder(value) {
+            let exact = false;
+            return {
+              matchEntireCell(flag) { exact = flag; return this; },
+              findNext() {
+                state.exactFinds.push({ sheet: name, row, column, height, width, value, exact });
+                for (let offset = 0; offset < height; offset++) {
+                  for (let target = 0; target < width; target++) {
+                    const actual = data[row - 1 + offset]?.[column - 1 + target];
+                    if ((exact ? String(actual ?? '') === String(value) : String(actual ?? '').includes(value))) {
+                      return { getRow: () => row + offset };
+                    }
+                  }
+                }
+                return null;
+              }
+            };
+          },
           getValue: () => data[row - 1]?.[column - 1] ?? '',
           setValues: write,
           setValue: value => write([[value]]),
@@ -297,6 +315,44 @@ test('nonmessage events are explicitly durably acknowledged with no inbox row', 
   assert.equal(state.sheets['PHCEP事件'].data.length, 2);
   assert.equal(state.sheets['PHCEP事件'].data[1][1], 'COMPLETE');
   assert.equal(state.sheets['LINE對話'].data.length, 1);
+  assert.equal(state.requests.length, 0);
+});
+
+test('follow, redelivery and unblock are ledger-only and never send a backend greeting', () => {
+  const { post, sign, state } = environment();
+  const follow = {
+    type: 'follow', webhookEventId: 'follow-first', replyToken: 'must-not-use',
+    source: { type: 'user', userId: recipient }, follow: { isUnblocked: false },
+    deliveryContext: { isRedelivery: false }
+  };
+  assert.equal(post(sign([follow])).ok, true);
+  assert.equal(post(sign([{ ...follow, deliveryContext: { isRedelivery: true } }])).ok, true);
+  assert.equal(post(sign([{ ...follow, webhookEventId: 'follow-unblock',
+    follow: { isUnblocked: true } }])).ok, true);
+  assert.equal(state.sheets['PHCEP事件'].data.length, 3);
+  assert.ok(state.sheets['PHCEP事件'].data.slice(1).every(row => row[1] === 'COMPLETE'));
+  assert.equal(state.sheets['LINE對話'].data.length, 1);
+  assert.equal(state.sheets['PHCEP寄件匣'].data.length, 1);
+  assert.equal(state.requests.length, 0);
+});
+
+test('reloading project source with existing follow records and empty verification events sends nothing', () => {
+  const { post, sign, state, context } = environment();
+  const follow = { type: 'follow', webhookEventId: 'existing-follow',
+    source: { type: 'user', userId: recipient } };
+  assert.equal(post(sign([follow])).ok, true);
+  const reloaded = vm.createContext({ ...context });
+  for (const name of fs.readdirSync(path.join(__dirname, '../apps-script')).filter(name => name.endsWith('.gs'))) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../apps-script', name), 'utf8'), reloaded);
+  }
+  for (const events of [[], [follow]]) {
+    const result = reloaded.doPost({ postData: { contents: JSON.stringify(sign(events)) } });
+    assert.equal(JSON.parse(result.content).ok, true);
+  }
+  assert.equal(state.sheets['PHCEP事件'].data.length, 2);
+  assert.equal(state.sheets['LINE對話'].data.length, 1);
+  assert.equal(state.sheets['PHCEP寄件匣'].data.length, 1);
+  assert.equal(state.requests.length, 0);
 });
 
 test('malicious or oversized message and event IDs fail closed', () => {
@@ -335,6 +391,32 @@ test('UUID case variation cannot bypass replay protection', () => {
   const envelope = sign();
   assert.equal(post(envelope).ok, true);
   assert.equal(post(sign([], { nonce: envelope.nonce.toUpperCase() })).error, 'REPLAY');
+});
+
+test('runtime accepts the legacy LINE alias and rejects unsafe internal secrets', () => {
+  const legacy = environment();
+  legacy.state.properties.CHANNEL_SECRET = legacy.state.properties.LINE_CHANNEL_SECRET;
+  delete legacy.state.properties.LINE_CHANNEL_SECRET;
+  assert.equal(legacy.post(legacy.sign()).ok, true);
+  for (const secret of ['REPLACE_' + 'x'.repeat(32), 'x'.repeat(16) + ' ' + 'x'.repeat(16)]) {
+    const invalid = environment();
+    invalid.state.properties.GATEWAY_SIGNING_SECRET = secret;
+    assert.equal(invalid.post(invalid.sign([], {}, undefined)).error, 'CONFIGURATION');
+  }
+});
+
+test('nonce and outbox duplicate checks use exact one-column finders', () => {
+  const first = environment();
+  assert.equal(first.post(first.sign([event()])).ok, true);
+  assert.equal(first.post(first.sign()).ok, true);
+  assert.equal(first.context.phcepWithLock_(() =>
+    first.context.phcepPush_('send-optimized', recipient, [{ type: 'text', text: 'one' }])).ok, true);
+  assert.equal(first.context.phcepWithLock_(() =>
+    first.context.phcepPush_('send-optimized', recipient, [{ type: 'text', text: 'one' }])).ok, true);
+  assert.ok(first.state.exactFinds.some(find =>
+    find.sheet === 'PHCEP請求' && find.column === 1 && find.width === 1 && find.exact));
+  assert.ok(first.state.exactFinds.some(find =>
+    find.sheet === 'PHCEP寄件匣' && find.column === 1 && find.width === 1 && find.exact));
 });
 
 test('operator nonce cleanup retains live/recent/invalid rows and event journals', () => {

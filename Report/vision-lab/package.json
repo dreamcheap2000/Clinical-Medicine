@@ -1,0 +1,15 @@
+{
+  "name": "phcep-synthetic-vision-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline synthetic image OCR and reviewed reporting experiment; no PACS or patient uploads.",
+  "scripts": {
+    "build": "node build.cjs",
+    "preview": "node preview.cjs",
+    "test": "node --test vision.test.cjs region.test.cjs evaluate.test.cjs"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "tesseract.js": "7.0.0"
+  }
+}

@@ -134,6 +134,11 @@
     .ivt-columns{display:grid;grid-template-columns:minmax(280px,.9fr) minmax(340px,1.1fr);gap:16px;margin-top:12px}
     .status-good{border-color:rgba(34,197,94,.52);background:rgba(34,197,94,.08);color:#b6f5c9}
     .status-bad{border-color:rgba(239,68,68,.55);background:rgba(239,68,68,.11);color:#ffb4b4}
+    .stage-banner{display:grid;gap:8px;margin:0 0 14px;padding:12px 14px;border:1px solid rgba(245,158,11,.52);border-radius:14px;background:rgba(245,158,11,.08)}
+    .stage-banner strong{color:#ffd58b}
+    .milestone-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+    .metric-chip{display:inline-flex;margin-top:8px;margin-right:8px;padding:5px 9px;border-radius:999px;border:1px solid rgba(96,165,250,.35);background:rgba(96,165,250,.10);font-size:.78rem}
+    .field-grid > details{grid-column:1/-1}
     .copy-fab{position:fixed;right:18px;bottom:18px;z-index:50;width:auto;min-width:180px;padding:12px 16px;border-radius:999px;box-shadow:0 14px 30px rgba(0,0,0,.35)}
     .protocol-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
     .protocol-grid ol,.protocol-grid ul{margin:8px 0 0 18px;padding:0}
@@ -142,8 +147,8 @@
     .divider{height:1px;background:linear-gradient(90deg,transparent,rgba(96,165,250,.3),transparent);margin:14px 0}
     .hidden{display:none !important}
     @keyframes pulse{0%{transform:translateY(0)}50%{transform:translateY(-1px)}100%{transform:translateY(0)}}
-    @media (max-width:1240px){.two-col{grid-template-columns:1fr}.sticky{position:static}.protocol-grid,.ivt-columns,.scenario-list,.field-grid.four,.field-grid.thirds{grid-template-columns:1fr 1fr}}
-    @media (max-width:860px){.field-grid,.check-grid,.nihss-grid,.ivt-columns,.protocol-grid,.scenario-list,.field-grid.thirds,.field-grid.four,.nihss-hover-grid{grid-template-columns:1fr}.copy-fab{left:18px;right:18px;min-width:0}.wrap{padding-bottom:110px}}
+    @media (max-width:1240px){.two-col{grid-template-columns:1fr}.sticky{position:static}.protocol-grid,.ivt-columns,.scenario-list,.field-grid.four,.field-grid.thirds{grid-template-columns:1fr 1fr}.milestone-grid{grid-template-columns:1fr 1fr}}
+    @media (max-width:860px){.field-grid,.check-grid,.nihss-grid,.ivt-columns,.protocol-grid,.scenario-list,.field-grid.thirds,.field-grid.four,.nihss-hover-grid,.milestone-grid{grid-template-columns:1fr}.copy-fab{left:18px;right:18px;min-width:0}.wrap{padding-bottom:110px}}
   </style>
 </head>
 <body>
@@ -151,9 +156,19 @@
     <header class="hero">
       <div>
         <h1>急性中風分流工具（IVT / EVT / ICH/SAH/SDH）</h1>
-        <p class="desc">整合 NIHSS、2025 台灣腦中風學會 IVT 決策核對、特殊情況綜合評估、延長時間窗/睡醒中風證據、rtPA 後 ICH 與 angioedema 處置。右側流程圖會依目前輸入自動發光高亮。</p>
+        <p class="desc">整合 NIHSS、2025/2026 台灣 IVT/TNK 共識、延長時間窗、EVT 分層、跨院轉診時間軸及出血性中風處置。建議須由具資格臨床人員確認。</p>
+      </div>
+      <div class="inline-list">
+        <span class="badge info">Stage 1 v1.0.0</span>
+        <span class="badge info">protocol: phcep-acute-stroke-stage-1</span>
+        <span class="badge info">mode: standalone-non-phi</span>
       </div>
     </header>
+
+    <div class="stage-banner" role="note">
+      <div><strong>安全與整合邊界：</strong>預設僅在目前瀏覽器中計算；另有明確啟用、僅限合成資料的獨立測試 Sheet 功能。不連線 HIS／PACS，不寫入正式 PHCEP Sheet，也不透過 Render 或 LINE 傳送急性個案。</div>
+      <div>姓名、身分證號、病歷號、完整報告、影像、電話與其他可識別資訊不得透過 LINE 發送。臨床啟動仍使用院方核准之電話、簡訊／尋呼或醫院通訊系統。</div>
+    </div>
 
     <div class="section-tabs" role="tablist" aria-label="內容分頁">
       <button type="button" id="tab-triage" role="tab" aria-controls="panel-triage" aria-selected="true" class="tab-btn active" data-tab-target="triage">主分流 / 流程圖</button>
@@ -167,7 +182,7 @@
         <div class="section-stack">
           <section class="card" id="main-inputs">
           <h2>主分流輸入</h2>
-          <div class="field-grid thirds">
+          <div class="field-grid four">
             <div class="field">
               <label for="age">年齡</label>
               <input id="age" type="number" min="0" />
@@ -183,6 +198,15 @@
             <div class="field">
               <label for="presentTime">現在時間</label>
               <input id="presentTime" type="datetime-local" />
+            </div>
+            <div class="field">
+              <label for="premorbidMrs">病前 mRS</label>
+              <select id="premorbidMrs">
+                <option value="">待確認</option>
+                <option value="0">0</option><option value="1">1</option>
+                <option value="2">2</option><option value="3">3</option>
+                <option value="4">4</option><option value="5">5</option>
+              </select>
             </div>
           </div>
 
@@ -300,6 +324,70 @@
                 <option value="no">不可</option>
               </select>
             </div>
+
+            <details style="margin-top:14px;" data-stroke-context="ischemic">
+              <summary>IVT 藥物與劑量核對（臨床確認用）</summary>
+              <div class="field-grid thirds" style="margin-top:12px;">
+                <div class="field">
+                  <label for="thrombolytic">院方核准藥物</label>
+                  <select id="thrombolytic">
+                    <option value="">未選擇</option>
+                    <option value="tenecteplase">Tenecteplase（AIS 用）</option>
+                    <option value="alteplase">Alteplase</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="tenecteplaseWeight">核實體重（kg）</label>
+                  <input id="tenecteplaseWeight" type="number" min="1" step="0.1" />
+                </div>
+                <div class="panel-note tiny" id="tenecteplaseDose" style="margin:0;">
+                  選擇 Tenecteplase 並輸入已核實體重後顯示參考計算。
+                </div>
+              </div>
+              <p class="tiny muted" style="margin:10px 0 0;">0.25 mg/kg，上限 25 mg，只作為醫囑／藥局雙重核對的參考；AIS 與 STEMI 濃度、劑量及院內流程不可混用，不會產生醫囑或自動給藥。</p>
+            </details>
+
+            <details style="margin-top:14px;" data-stroke-context="ischemic">
+              <summary>EVT 影像與解剖分層（不等同治療核准）</summary>
+              <div class="field-grid thirds" style="margin-top:12px;">
+                <div class="field">
+                  <label for="aspects">NCCT ASPECTS</label>
+                  <select id="aspects">
+                    <option value="">待判讀</option>
+                    <option value="0">0</option><option value="1">1</option>
+                    <option value="2">2</option><option value="3">3</option>
+                    <option value="4">4</option><option value="5">5</option>
+                    <option value="6">6</option><option value="7">7</option>
+                    <option value="8">8</option><option value="9">9</option>
+                    <option value="10">10</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="occlusionSite">血管阻塞位置</label>
+                  <select id="occlusionSite">
+                    <option value="">待影像確認</option>
+                    <option value="proximal">ICA／M1／優勢 M2</option>
+                    <option value="basilar">基底動脈</option>
+                    <option value="mevo">M3、其他中／遠端或 P/ACA 分支</option>
+                    <option value="other">其他／不確定</option>
+                  </select>
+                </div>
+                <div class="panel-note tiny" id="evtReviewBadge" style="margin:0;">先完成血管影像與神經介入醫師複核。</div>
+              </div>
+            </details>
+
+            <details style="margin-top:14px;" data-stroke-context="ischemic">
+              <summary>跨院轉診時間軸（本機暫存，不傳送）</summary>
+              <div class="milestone-grid">
+                <div class="field"><label for="hubAlertTime">Hub 通報</label><input id="hubAlertTime" type="datetime-local" /></div>
+                <div class="field"><label for="hubAcceptedTime">Hub 接受</label><input id="hubAcceptedTime" type="datetime-local" /></div>
+                <div class="field"><label for="transferDepartTime">離開 spoke</label><input id="transferDepartTime" type="datetime-local" /></div>
+                <div class="field"><label for="hubArrivalTime">抵達 hub</label><input id="hubArrivalTime" type="datetime-local" /></div>
+                <div class="field"><label for="punctureTime">動脈穿刺</label><input id="punctureTime" type="datetime-local" /></div>
+                <div class="field"><label for="reperfusionTime">再灌流時間</label><input id="reperfusionTime" type="datetime-local" /></div>
+              </div>
+              <div id="milestoneMetrics" class="tiny muted" style="margin-top:10px;">輸入已完成里程碑後顯示間隔；無效時間序會停用該項指標。</div>
+            </details>
             <div class="field" data-stroke-context="selected">
               <label for="anticoag">抗凝狀態</label>
               <select id="anticoag">
@@ -777,12 +865,40 @@
     </section>
   </div>
 
+  <section class="card" id="strokeSheetPrototype">
+    <details>
+      <summary>合成資料測試：Google Sheet 一鍵儲存</summary>
+      <p class="alert-warn"><strong>僅供合成資料測試，禁止真實病患資料及影像。</strong>不會通知任何人；急症聯絡須依正式電話流程。Google 授權可能允許此應用程式存取帳號中的所有試算表。</p>
+      <div class="field-grid">
+        <div class="field"><label for="strokeClientId">Google OAuth 網頁用戶端 ID</label><input id="strokeClientId" autocomplete="off" /></div>
+        <div class="field"><label for="strokeDeploymentId">測試 Apps Script API 部署 ID</label><input id="strokeDeploymentId" autocomplete="off" /></div>
+        <div class="field"><label for="strokeActor">測試操作者（自填）</label><input id="strokeActor" maxlength="80" /></div>
+        <div class="field"><label for="strokeBranch">測試分院（自填）</label><input id="strokeBranch" maxlength="80" /></div>
+      </div>
+      <label><input id="strokeSynthetic" type="checkbox" /> 我確認目前所有表單內容都是合成測試資料。</label>
+      <div class="inline-list">
+        <button type="button" id="strokeLoadGoogle">載入 Google 登入</button>
+        <button type="button" id="strokeSignIn" disabled>Google 登入</button>
+        <button type="button" id="strokeRefreshCases" disabled>重新整理測試個案</button>
+        <button type="button" id="strokeDisconnect">清除登入</button>
+      </div>
+      <div class="field"><label for="strokeCase">測試個案</label><select id="strokeCase"><option value="">建立新個案</option></select></div>
+      <div class="inline-list">
+        <button type="button" id="strokeSaveSnapshot" disabled>儲存目前表單快照</button>
+        <button type="button" id="strokeDiscardPending" hidden>放棄待重試快照</button>
+      </div>
+      <p class="tiny">請先檢視表單。儲存會包含各分頁的輸入、預設選項及勾選狀態；未勾選不代表臨床上沒有。若儲存結果不明，先到試算表確認，再用同一待重試快照重試。</p>
+      <p id="strokeSheetMessage" role="status" aria-live="polite"></p>
+    </details>
+  </section>
   <button id="copyBtn" class="copy-fab">複製所有分頁內容</button>
 
+  <script src="./stroke-coordination.js"></script>
   <script>
     const q = (selector) => document.querySelector(selector);
     const qa = (selector) => Array.from(document.querySelectorAll(selector));
     const MS_PER_MINUTE = 60000;
+    const STROKE_PROTOCOL = PHCEP_ACUTE_STROKE.PROTOCOL;
 
     const NIHSS_ITEMS = [
       { id: 'nihss1', label: '1. 意識程度 (LOC)', options: [[0,'清醒'],[1,'嗜睡'],[2,'木僵'],[3,'昏迷']] },
@@ -1112,6 +1228,46 @@
       return Number.isFinite(parsed) ? parsed : NaN;
     }
 
+    function updateTenecteplaseDose() {
+      const output = q('#tenecteplaseDose');
+      if (!output) return;
+      if (q('#thrombolytic').value !== 'tenecteplase') {
+        output.innerHTML = '選擇 Tenecteplase 並輸入已核實體重後顯示參考計算。';
+        return;
+      }
+      const dose = PHCEP_ACUTE_STROKE.calculateTenecteplaseDose(q('#tenecteplaseWeight').value);
+      if (!dose) {
+        output.innerHTML = '<strong>待核實體重：</strong>未取得有效體重，不提供劑量。';
+        return;
+      }
+      output.innerHTML = `<strong>${dose.displayMg} mg</strong>（0.25 mg/kg${dose.capped ? '；已達 25 mg 上限' : ''}）<br><span class="alert-warn">必須由醫師／藥師依台灣仿單與院規核對，不是醫囑。</span>`;
+    }
+
+    function updateMilestoneMetrics() {
+      const output = q('#milestoneMetrics');
+      if (!output) return;
+      const pairs = [
+        ['alertToAccept', 'hubAlertTime', 'hubAcceptedTime', '通報→接受'],
+        ['acceptToDepart', 'hubAcceptedTime', 'transferDepartTime', '接受→出發'],
+        ['transferTime', 'transferDepartTime', 'hubArrivalTime', '院間轉運'],
+        ['arrivalToPuncture', 'hubArrivalTime', 'punctureTime', '抵達→穿刺'],
+        ['punctureToReperfusion', 'punctureTime', 'reperfusionTime', '穿刺→再灌流'],
+      ];
+      const values = pairs.map(([, start, end, label]) => ({
+        label,
+        minutes: PHCEP_ACUTE_STROKE.durationMinutes(q(`#${start}`).value, q(`#${end}`).value)
+      })).filter((item) => item.minutes !== null);
+      output.innerHTML = values.length
+        ? values.map((item) => `<span class="metric-chip">${item.label} ${item.minutes} 分</span>`).join('')
+        : '輸入已完成里程碑後顯示間隔；無效時間序會停用該項指標。';
+    }
+
+    function updateEvtReviewBadge(state) {
+      const output = q('#evtReviewBadge');
+      if (!output) return;
+      output.innerHTML = `<strong>${state.evtProfile.label}</strong><br>${state.evtProfile.note}`;
+    }
+
     function setDefaults() {
       const now = new Date();
       const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
@@ -1409,7 +1565,12 @@
         huntHessGrade: parseNum('#huntHessGrade'),
         modifiedFisherGrade: parseNum('#modifiedFisherGrade'),
         anticoag: q('#anticoag').value,
+        thrombolytic: q('#thrombolytic').value,
+        thrombolyticWeight: parseNum('#tenecteplaseWeight'),
+        premorbidMrs: parseNum('#premorbidMrs'),
         lvo: q('#lvo').value,
+        aspects: parseNum('#aspects'),
+        occlusionSite: q('#occlusionSite').value,
         ctpAvail: q('#ctpAvail').value === 'yes',
         perfusionMismatch: q('#perfusionMismatch').value,
         dwiFlairMismatch: q('#dwiFlairMismatch').value,
@@ -1432,7 +1593,17 @@
       const extendedWindow = state.time.mode === 'known' && validTime && state.time.hours > 4.5 && state.time.hours <= 9;
       const wakeupWindow = state.time.mode === 'wakeup' || state.time.mode === 'unknown';
       const evtWindow = validTime && state.time.hours <= 24;
-      const evtCandidate = evtWindow && state.lvo === 'yes';
+      const evtProfile = PHCEP_ACUTE_STROKE.evtReviewProfile({
+        hours: state.time.hours,
+        nihss: state.nihssScore,
+        aspects: state.aspects,
+        premorbidMrs: state.premorbidMrs,
+        occlusion: state.lvo,
+        site: state.occlusionSite,
+        hemorrhagic: hemorrhagicPath
+      });
+      const evtReviewNeeded = ['urgent', 'urgent-posterior', 'specialist', 'urgent-incomplete', 'specialist-monitor'].includes(evtProfile.level);
+      const evtCandidate = evtProfile.level !== 'specialist-monitor' && evtReviewNeeded;
       const standardEligible = !hemorrhagicPath && standardIvtWindow && state.requiredMet && state.contraPresent.length === 0;
       const extendedEligible = !hemorrhagicPath && extendedWindow && state.ctpAvail && state.perfusionMismatch === 'yes';
       const wakeupEligible = !hemorrhagicPath && wakeupWindow && state.dwiFlairMismatch === 'yes';
@@ -1467,10 +1638,11 @@
         setNode('node-e', 'inactive', '目前非睡醒 / 發病時間不明路徑。');
       }
 
-      if (evtCandidate && !hemorrhagicPath) {
-        setNode('node-f', 'compatible', state.evtTeam ? '≤24h + LVO，應立即啟動 EVT 評估。' : '≤24h + LVO，需同步準備轉運。');
+      if (evtReviewNeeded && !hemorrhagicPath) {
+        const style = ['specialist', 'specialist-monitor'].includes(evtProfile.level) ? 'warning' : 'compatible';
+        setNode('node-f', style, `${evtProfile.label}：${evtProfile.note}`);
       } else if (!hemorrhagicPath && evtWindow && state.lvo === 'unknown') {
-        setNode('node-f', 'warning', '仍在 24h 內，但需先完成 CTA / 等效影像確認是否 LVO。');
+        setNode('node-f', 'warning', '仍在 24h 內；立即完成 CTA／MRA 或等效血管影像，並保留轉診溝通。');
       } else if (state.lvo === 'no' || !evtWindow) {
         setNode('node-f', 'inactive', !evtWindow ? '超過 24 小時 EVT 評估窗。' : '目前未見 LVO。');
       } else {
@@ -1501,8 +1673,11 @@
       state.extendedEligible = extendedEligible;
       state.wakeupEligible = wakeupEligible;
       state.evtCandidate = evtCandidate;
+      state.evtReviewNeeded = evtReviewNeeded;
+      state.evtProfile = evtProfile;
       state.anyReperfusion = anyReperfusion;
       state.hemorrhagicPath = hemorrhagicPath;
+      updateEvtReviewBadge(state);
       reindexFlowchart();
     }
 
@@ -1551,7 +1726,7 @@
       } else if (state.standardEligible) {
         headline = '符合標準 IVT 路徑（≤4.5h）';
         headlineClass = 'badge class-i';
-        recommendationLines.push('符合 2025 台灣 IVT 核對表，可啟動 rtPA 評估 / 治療。');
+        recommendationLines.push('符合現行時間窗與核對條件時，由責任醫師依院規選擇 alteplase 或 tenecteplase；不得僅依本工具下達治療。');
       } else if (state.extendedEligible) {
         headline = '符合延長窗 IVT 評估（4.5–9h + perfusion mismatch）';
         headlineClass = 'badge class-iia';
@@ -1566,10 +1741,29 @@
         headline = state.evtTeam ? '符合 EVT 候選，請立刻啟動 EVT 評估' : '符合 EVT 候選，但需立即轉院';
         headlineClass = 'badge class-i';
         recommendationLines.push(state.evtTeam ? '本院 EVT 團隊可得，立即 CTA / CTP / DSA 串接。' : 'LVO 且 24h 內，本院無院內取栓團隊，立即轉至可治療醫院。');
+      } else if (state.evtReviewNeeded) {
+        headline = state.evtProfile.label;
+        headlineClass = 'badge class-iib';
+        recommendationLines.push('目前需要神經／血管介入專科確認，不自動判定 EVT 或轉院適應症。');
       } else {
         headline = '目前不符再灌流條件，建議最佳藥物治療';
         headlineClass = 'badge class-iib';
         recommendationLines.push('請持續監測、完成病因分類、啟動次級預防與復健安排。');
+      }
+
+      if (!state.hemorrhagicPath && state.evtReviewNeeded) {
+        recommendationLines.push(`${state.evtProfile.label}：${state.evtProfile.note}`);
+        if (state.evtCandidate) {
+          recommendationLines.push(state.evtTeam
+            ? 'IVT 準備與 EVT 啟動應並行進行，不等待非必要檢查或一般行政流程。'
+            : '本院若無可立即執行的 EVT，請平行通報可接收中心並啟動院間轉運協作。');
+        }
+      }
+      if (!state.hemorrhagicPath && state.thrombolytic === 'tenecteplase') {
+        const dose = PHCEP_ACUTE_STROKE.calculateTenecteplaseDose(state.thrombolyticWeight);
+        recommendationLines.push(dose
+          ? `Tenecteplase 參考計算 ${dose.displayMg} mg（0.25 mg/kg${dose.capped ? '，已達 25 mg 上限' : ''}）；醫師／藥師雙重核對後方可下達。`
+          : '已選 Tenecteplase，但尚無有效核實體重；不得產生或推定劑量。');
       }
 
       if (state.hemorrhagicPath) {
@@ -1611,7 +1805,8 @@
       if (state.strokeType === 'ischemic') {
         summaryLines.push(`• NIHSS：${state.nihssScore}（${state.nihssSeverity}）`);
         summaryLines.push(`• 影像：${state.imagingClear === 'yes' ? '已排除 ICH' : state.imagingClear === 'pending' ? '待判讀' : '已有出血'}`);
-        summaryLines.push(`• 再灌流評估：LVO ${state.lvo === 'yes' ? '是' : state.lvo === 'no' ? '否' : '未知'}；CTP ${state.ctpAvail ? '可得' : '未確認 / 不可得'}；perfusion mismatch ${state.perfusionMismatch || '未填'}；DWI-FLAIR mismatch ${state.dwiFlairMismatch || '未填'}；EVT 團隊 ${state.evtTeam ? '可立即啟動' : '未確認 / 不可得'}`);
+        summaryLines.push(`• 再灌流評估：LVO ${state.lvo === 'yes' ? '是' : state.lvo === 'no' ? '否' : '未知'}；位置 ${state.occlusionSite || '待確認'}；ASPECTS ${Number.isFinite(state.aspects) ? state.aspects : '待確認'}；病前 mRS ${Number.isFinite(state.premorbidMrs) ? state.premorbidMrs : '待確認'}`);
+        summaryLines.push(`• EVT 分層：${state.evtProfile.label}；CTP ${state.ctpAvail ? '可得' : '未確認 / 不可得'}；perfusion mismatch ${state.perfusionMismatch || '未填'}；DWI-FLAIR mismatch ${state.dwiFlairMismatch || '未填'}；EVT 團隊 ${state.evtTeam ? '可立即啟動' : '未確認 / 不可得'}`);
         summaryLines.push(`• IVT 必要條件：${state.requiredLabels.length ? state.requiredLabels.join('；') : '尚未滿足'}`);
         summaryLines.push(`• IVT 絕對禁忌：${state.contraLabels.length ? state.contraLabels.join('；') : '目前未見自動帶入之絕對禁忌'}`);
         summaryLines.push(`• 特殊情況：${state.specialLabels.length ? state.specialLabels.join('；') : '無'}`);
@@ -1696,6 +1891,7 @@
     function buildCopySummary(state) {
       const sections = [
         '急性中風分流工具摘要',
+        `PHCEP protocol ${STROKE_PROTOCOL.id} v${STROKE_PROTOCOL.version}｜${STROKE_PROTOCOL.integration}`,
         `時間：${new Date().toLocaleString('zh-TW', { hour12: false })}`,
         '',
         '[主分流 / 流程圖]',
@@ -1721,6 +1917,26 @@
         } else {
           sections.push('• 目前無自動帶入或手動勾選的特殊情境');
         }
+        const dose = PHCEP_ACUTE_STROKE.calculateTenecteplaseDose(state.thrombolyticWeight);
+        sections.push(
+          '',
+          '[IVT / EVT 協作]',
+          `IVT 藥物：${state.thrombolytic || '未選擇'}`,
+          `Tenecteplase 核實體重／參考：${Number.isFinite(state.thrombolyticWeight) ? state.thrombolyticWeight + ' kg' : '未填'}／${dose ? dose.displayMg + ' mg' : '不計算'}`,
+          `EVT：${state.evtProfile.label}；${state.evtProfile.note}`
+        );
+        const milestonePairs = [
+          ['hubAlertTime', 'hubAcceptedTime', '通報→接受'],
+          ['hubAcceptedTime', 'transferDepartTime', '接受→出發'],
+          ['transferDepartTime', 'hubArrivalTime', '轉運'],
+          ['hubArrivalTime', 'punctureTime', '抵達→穿刺'],
+          ['punctureTime', 'reperfusionTime', '穿刺→再灌流']
+        ];
+        milestonePairs.forEach(([start, end, label]) => {
+          const minutes = PHCEP_ACUTE_STROKE.durationMinutes(q(`#${start}`).value, q(`#${end}`).value);
+          if (minutes !== null) sections.push(`${label}：${minutes} 分`);
+        });
+        sections.push('安全提醒：此摘要不得經 LINE 傳送可識別個資或影像；貼出前由臨床人員確認。');
       }
 
       if (state.hemorrhagicPath) {
@@ -1736,6 +1952,8 @@
       updateAutoChecklist(state);
       updateSpecialSituationChecks(state);
       updateFlow(state);
+      updateTenecteplaseDose();
+      updateMilestoneMetrics();
       reindexFlowchart();
       updateDecision(state);
       updateStatusBoxes(state);
@@ -1768,6 +1986,8 @@
       updateAutoChecklist(state);
       updateSpecialSituationChecks(state);
       updateFlow(state);
+      updateTenecteplaseDose();
+      updateMilestoneMetrics();
       updateDecision(state);
       updateStatusBoxes(state);
       updateNihssDisplay(state);
@@ -1834,6 +2054,7 @@
     initTabs();
 
     qa('input:not([data-required]):not([data-contra]):not(.special-check), select').forEach((element) => {
+      if (element.closest('#strokeSheetPrototype, #strokeMiniPrototype')) return;
       element.addEventListener('change', updateAll);
       element.addEventListener('input', updateAll);
     });
@@ -1886,5 +2107,6 @@
 
     updateAll();
   </script>
+  <script src="./stroke-sheet-client.js"></script>
 </body>
 </html>

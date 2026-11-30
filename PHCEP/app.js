@@ -16,6 +16,7 @@ let cmOthers  = null; // compact [[code,zh],...]
 let pcsOthers = null; // compact [[code,zh],...]
 let activeCmCat  = null;
 let activePcsCat = null;
+let portalRegistry = null;
 const BASE = (function () {
   // Works on GitHub Pages (/repo/PHCEP/) and local file://
   const s = document.currentScript ? document.currentScript.src : location.href;
@@ -96,6 +97,9 @@ function renderInfoBar() {
 function switchTab(name) {
   // PCS tab is only accessible if enabled in settings
   if (name === 'pcs' && !getSettings().showPcs) return;
+  if (['drug', 'cm', 'nhi', 'pcs', 'specmat', 'workflow', 'settings'].includes(name)) {
+    showProfessionalNav(true);
+  }
   document.querySelectorAll('.tab-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab-content').forEach(c =>
@@ -103,8 +107,184 @@ function switchTab(name) {
   if (name === 'nhi') nhiOnTabShow();
   if (name === 'drug') drugOnTabShow();
   if (name === 'specmat') specmatOnTabShow();
+  if (name === 'portal') portalOnTabShow();
   if (name === 'workflow') workflowOnTabShow();
   if (name === 'settings') renderSettingsTab();
+}
+
+function showProfessionalNav(open) {
+  const panel = document.getElementById('professional-nav');
+  const toggle = document.getElementById('professional-tools-toggle');
+  const info = document.getElementById('infobar');
+  const meta = document.getElementById('ig-badge');
+  if (panel) panel.hidden = !open;
+  if (info) info.hidden = !open;
+  if (meta) meta.hidden = !open;
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.classList.toggle('active', open);
+    toggle.textContent = open ? '專業工具 ▲' : '專業工具 ▾';
+  }
+}
+
+function toggleProfessionalNav() {
+  const panel = document.getElementById('professional-nav');
+  showProfessionalNav(!!panel && panel.hidden);
+}
+
+function portalShowProfessional() {
+  localStorage.setItem(PORTAL_ROLE_KEY, 'hcp');
+  const select = document.getElementById('portal-role');
+  if (select) select.value = 'hcp';
+  const panel = document.getElementById('portal-professional-panel');
+  if (panel) panel.open = true;
+  showProfessionalNav(true);
+  renderPortal();
+  if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+const PORTAL_ROLE_KEY = 'phcep_portal_role_preview';
+const PORTAL_LAUNCHES_KEY = 'phcep_portal_launches';
+
+function getPortalRole() {
+  const value = localStorage.getItem(PORTAL_ROLE_KEY) || 'patient';
+  return ['hcp', 'patient', 'family', 'carer'].includes(value) ? value : 'patient';
+}
+
+function getPortalLaunches() {
+  return PHCEP_PORTAL.safeLaunches(storageGet(PORTAL_LAUNCHES_KEY, {}));
+}
+
+function savePortalLaunches(value) {
+  storageSet(PORTAL_LAUNCHES_KEY, PHCEP_PORTAL.safeLaunches(value));
+  renderPortal();
+}
+
+async function initPortal() {
+  try {
+    portalRegistry = await fetchJson(BASE + 'data/portal_modules.json');
+    PHCEP_PORTAL.validateRegistry(portalRegistry);
+    const select = document.getElementById('portal-role');
+    if (select) {
+      select.value = getPortalRole();
+      select.addEventListener('change', function() {
+        localStorage.setItem(PORTAL_ROLE_KEY, select.value);
+        renderPortal();
+      });
+    }
+    const lineModule = portalRegistry.modules.find(module =>
+      module.id === 'line-oa' && module.action && module.action.type === 'external');
+    if (lineModule && PHCEP_PORTAL.validatePublicUrl(lineModule.action.target)) {
+      document.querySelectorAll('[data-line-oa-link]').forEach(link => {
+        link.href = lineModule.action.target;
+      });
+    }
+    renderPortal();
+  } catch (error) {
+    console.error('Portal load failed:', error);
+    const container = document.getElementById('portal-modules');
+    if (container) container.innerHTML =
+      '<p class="portal-error">⚠️ 無法載入 PHCEP 入口模組；其他公開工具仍可使用。</p>';
+  }
+}
+
+function portalOnTabShow() {
+  if (portalRegistry) renderPortal();
+}
+
+function renderPortal() {
+  const container = document.getElementById('portal-modules');
+  const permissions = document.getElementById('portal-permissions');
+  const roleDescription = document.getElementById('portal-role-description');
+  if (!portalRegistry || !container || !permissions) return;
+  const role = getPortalRole();
+  const preview = PHCEP_PORTAL.permissionPreview(portalRegistry, role);
+  const launches = getPortalLaunches();
+  const modules = PHCEP_PORTAL.modulesForRole(portalRegistry, role);
+  if (roleDescription) roleDescription.textContent =
+    preview.label + '：' + preview.description + ' 目前僅為介面預覽，不是登入或授權。';
+  permissions.innerHTML = `
+    <strong>${escHtml(preview.label)} 未來權限設計</strong>
+    <ul>${preview.capabilities.map(item => `<li>${escHtml(item)}</li>`).join('')}</ul>`;
+  container.innerHTML = portalRegistry.categories.map(category => {
+    const visible = modules.filter(module => module.category === category.id);
+    if (!visible.length) return '';
+    return `<section class="portal-category">
+      <h3>${escHtml(category.label)}</h3>
+      <div class="portal-card-grid">${visible.map(module =>
+        portalModuleCard(module, launches)).join('')}</div>
+    </section>`;
+  }).join('');
+}
+
+function portalModuleCard(module, launches) {
+  const stage = portalRegistry.stageLabels[module.stage] || module.stage;
+  let actions = '';
+  if (module.action) {
+    const label = module.action.label ||
+      (module.action.type === 'external' ? '開啟連結' :
+        module.stage === 'portal-live' ? '開啟工具' : '開啟');
+    actions += `<button type="button" class="portal-primary"
+      onclick="portalOpenModule('${escHtml(module.id)}')">${label}</button>`;
+  }
+  if (module.launches) {
+    actions += module.launches.map(launch => launches[launch.key] ?
+      `<button type="button" onclick="portalOpenLaunch('${escHtml(module.id)}','${escHtml(launch.key)}')">
+        ${escHtml(launch.label)}</button>` :
+      `<button type="button" class="portal-secondary" onclick="switchTab('settings')">
+        設定 ${escHtml(launch.label)}</button>`).join('');
+  }
+  if (module.documentation) {
+    actions += `<a class="portal-link"
+      href="${escHtml(module.documentation)}" target="_blank" rel="noopener noreferrer">查看說明 ↗</a>`;
+  }
+  if (!actions) {
+    actions = '<span class="portal-unavailable">依院方核准後提供</span>';
+  }
+  return `<article class="portal-module portal-stage-${escHtml(module.stage)}">
+    <div class="portal-module-top">
+      <span class="portal-module-icon">${escHtml(module.icon)}</span>
+      <span class="portal-stage">${escHtml(stage)}</span>
+    </div>
+    <h4>${escHtml(module.title)}</h4>
+    <p>${escHtml(module.description)}</p>
+    <div class="portal-data-class">${escHtml(module.dataClass)}</div>
+    <div class="portal-actions">${actions}</div>
+  </article>`;
+}
+
+function portalOpenModule(id) {
+  if (!portalRegistry) return;
+  const module = portalRegistry.modules.find(item => item.id === id);
+  if (!module || !module.allowedRoles.includes(getPortalRole())) return;
+  const action = module.action;
+  if (!action) return;
+  if (action.type === 'external') {
+    if (!PHCEP_PORTAL.validatePublicUrl(action.target)) return;
+    window.open(action.target, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  if (action.type === 'workflow') {
+    switchTab('workflow');
+    workflowSetPage(Number(action.target) || 0);
+    return;
+  }
+  switchTab(action.target);
+}
+
+function portalOpenLaunch(moduleId, key) {
+  const launches = getPortalLaunches();
+  if (!launches[key] || !PHCEP_PORTAL.validateLaunchUrl(key, launches[key])) {
+    toast('⚠️ 請先在設定頁輸入核准的私人入口網址');
+    switchTab('settings');
+    return;
+  }
+  if (!portalRegistry ||
+      !PHCEP_PORTAL.launchAllowed(portalRegistry, getPortalRole(), moduleId, key)) {
+    toast('⚠️ 此入口不在目前角色預覽中');
+    return;
+  }
+  window.open(launches[key], '_blank', 'noopener,noreferrer');
 }
 
 let workflowPageIndex = 0;
@@ -122,7 +302,8 @@ function workflowOnTabShow() {
 }
 
 function workflowSetPage(nextIndex) {
-  workflowPageIndex = Math.max(0, Math.min(1, Number(nextIndex) || 0));
+  var pages = Array.from(document.querySelectorAll('#tab-workflow .workflow-page'));
+  workflowPageIndex = Math.max(0, Math.min(Math.max(0, pages.length - 1), Number(nextIndex) || 0));
   workflowRenderPage();
 }
 
@@ -632,12 +813,13 @@ function buildPcsSearchResults(q) {
 // Keyboard Shortcuts
 // Alt/Option+1…7 → jump to main tabs
 // Tabs: edu(1), drug(2), ref(3), cm(4), nhi(5), specmat(6), workflow(7)
+// Alt/Option+0 → PHCEP portal
 // Shift+0 → 治療流程, Shift+- → 設定
 // Option/Alt + ↑/↓ → page up / page down
 // Cmd/Ctrl + ↑/↓  → scroll to top / bottom of page
 // ---------------------------------------------------------------------------
 (function() {
-  var TAB_SHORTCUTS = { '1': 'edu', '2': 'drug', '3': 'ref', '4': 'cm', '5': 'nhi', '6': 'specmat', '7': 'workflow' };
+  var TAB_SHORTCUTS = { '0': 'portal', '1': 'edu', '2': 'drug', '3': 'ref', '4': 'cm', '5': 'nhi', '6': 'specmat', '7': 'workflow' };
   var SHIFT_SHORTCUTS = { 'Digit0': 'workflow', 'Minus': 'settings' };
   document.addEventListener('keydown', function(e) {
     var tag = (document.activeElement || {}).tagName;
@@ -787,7 +969,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Apply color mode first (no-flash via inline script, but also here for JS access)
   applyColorMode();
 
-  await boot();
+  await Promise.all([boot(), initPortal()]);
 
   // Apply persisted settings
   applySettings();
@@ -3761,6 +3943,7 @@ function renderSettingsTab() {
   var container = document.getElementById('settings-content');
   if (!container) return;
   var settings = getSettings();
+  var portalLaunches = getPortalLaunches();
   var mode = localStorage.getItem('phcep_color_mode') || 'dark';
 
   container.innerHTML = `
@@ -3827,9 +4010,40 @@ function renderSettingsTab() {
       </label>
     </div>
 
+    ${getPortalRole() === 'hcp' ? `<div class="settings-group">
+      <div class="settings-group-title">🏠 PHCEP Portal 私人入口</div>
+      <div class="portal-settings-note">
+        只在此瀏覽器保存核准的 HTTPS 網址；不要輸入 token、密碼、API key、病人姓名或支付資料。
+      </div>
+      <label class="settings-item settings-url-item">
+        <div class="settings-item-label">
+          <div class="settings-item-name">PHCEP LINE 工作台網址</div>
+          <div class="settings-item-desc">Google Sheets URL，格式 /spreadsheets/d/&lt;id&gt;/edit</div>
+        </div>
+        <input type="url" class="portal-url-input" id="setting-line-sheet-url"
+          value="${escHtml(portalLaunches.lineSheet || '')}"
+          placeholder="https://docs.google.com/spreadsheets/d/.../edit" autocomplete="off" />
+      </label>
+      <label class="settings-item settings-url-item">
+        <div class="settings-item-label">
+          <div class="settings-item-name">獨立截圖工作區網址</div>
+          <div class="settings-item-desc">僅接受 script.google.com /macros/s/&lt;deployment&gt;/exec</div>
+        </div>
+        <input type="url" class="portal-url-input" id="setting-screenshot-app-url"
+          value="${escHtml(portalLaunches.screenshotApp || '')}"
+          placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+      </label>
+      <div class="portal-settings-actions">
+        <button class="btn-settings-mode" type="button" onclick="portalSaveLaunchSettings()">儲存本機入口</button>
+        <button class="btn-settings-mode" type="button" onclick="portalClearLaunchSettings()">清除本機入口</button>
+        <span id="portal-settings-status" role="status"></span>
+      </div>
+    </div>` : ''}
+
     <div class="settings-group">
       <div class="settings-group-title">⌨️ 快速鍵說明</div>
       <div class="settings-shortcuts">
+        <div class="shortcut-row"><kbd>Alt+0</kbd> PHCEP 入口</div>
         <div class="shortcut-row"><kbd>Alt+1</kbd> 衛教資源</div>
         <div class="shortcut-row"><kbd>Alt+2</kbd> 藥品給付規定</div>
         <div class="shortcut-row"><kbd>Alt+3</kbd> 參考資料</div>
@@ -3848,6 +4062,41 @@ function renderSettingsTab() {
        </div>
      </div>`;
   eduBindArticleSizeControls();
+}
+
+function portalSaveLaunchSettings() {
+  if (getPortalRole() !== 'hcp') {
+    toast('⚠️ 私人入口設定只在 HCP 入口預覽顯示；此預覽不是登入。');
+    return;
+  }
+  const values = {
+    lineSheet: document.getElementById('setting-line-sheet-url').value.trim(),
+    screenshotApp: document.getElementById('setting-screenshot-app-url').value.trim()
+  };
+  const invalid = (values.lineSheet &&
+      !PHCEP_PORTAL.validateLaunchUrl('lineSheet', values.lineSheet)) ||
+    (values.screenshotApp &&
+      !PHCEP_PORTAL.validateLaunchUrl('screenshotApp', values.screenshotApp));
+  if (invalid) {
+    const status = document.getElementById('portal-settings-status');
+    if (status) status.textContent = '網址格式或核准主機不符；沒有儲存。';
+    return;
+  }
+  savePortalLaunches(values);
+  const status = document.getElementById('portal-settings-status');
+  if (status) status.textContent = '已只保存在此瀏覽器，不含 token 或密碼。';
+  toast('✅ PHCEP 入口已更新');
+}
+
+function portalClearLaunchSettings() {
+  if (getPortalRole() !== 'hcp') return;
+  savePortalLaunches({});
+  const line = document.getElementById('setting-line-sheet-url');
+  const screenshot = document.getElementById('setting-screenshot-app-url');
+  if (line) line.value = '';
+  if (screenshot) screenshot.value = '';
+  const status = document.getElementById('portal-settings-status');
+  if (status) status.textContent = '已清除此瀏覽器的入口網址。';
 }
 
 function onSettingShowPcs(checked) {

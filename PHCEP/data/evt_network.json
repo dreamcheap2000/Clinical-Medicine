@@ -1,0 +1,203 @@
+{
+  "schemaVersion": "1.0.0",
+  "planVersion": "0.1-draft",
+  "updatedAt": "2026-11-29",
+  "status": "draft-planning-only",
+  "organization": "Taipei City Hospital",
+  "officialHospitalApproval": false,
+  "emergencyUse": false,
+  "acceptsPublicPatientData": false,
+  "principalRole": {
+    "title": "Proposed Principal EVT Physician / Network Clinical Lead",
+    "appointmentStatus": "Institutional appointment, privileges, deputy coverage and on-call status require confirmation.",
+    "expertiseStatement": "Requested scope: aneurysm, subarachnoid hemorrhage, subdural hematoma coordination, dural arteriovenous fistula, cerebral angiography and acute-stroke endovascular thrombectomy.",
+    "publicDisclaimer": "This profile communicates a proposed service scope. Availability, site, credentialing, room readiness and patient-specific suitability must be verified through the approved hospital pathway."
+  },
+  "capabilities": [
+    {
+      "id": "acute-evt",
+      "title": "Acute ischemic stroke EVT",
+      "description": "Urgent specialist review, mechanical-thrombectomy planning and branch-to-branch coordination.",
+      "boundary": "Human clinical review only; no automated eligibility, acceptance or treatment."
+    },
+    {
+      "id": "angiography",
+      "title": "Cerebral angiography",
+      "description": "Diagnostic and interventional cerebral angiography consultation and procedural planning.",
+      "boundary": "Indication, credentialing and room readiness must be confirmed."
+    },
+    {
+      "id": "aneurysm-sah",
+      "title": "Aneurysm and SAH neurovascular care",
+      "description": "Neurovascular assessment, aneurysm treatment planning, and multidisciplinary SAH coordination.",
+      "boundary": "ICU, neurosurgical and intervention pathways remain case-specific and hospital-controlled."
+    },
+    {
+      "id": "sdh",
+      "title": "SDH coordination",
+      "description": "Neurovascular consultation and multidisciplinary coordination with the approved SDH/neurosurgical pathway.",
+      "boundary": "Does not imply independent neurosurgical treatment or replace the surgical team."
+    },
+    {
+      "id": "davf",
+      "title": "Dural arteriovenous fistula",
+      "description": "Diagnostic review, embolization planning and neurovascular intervention consultation.",
+      "boundary": "Lesion anatomy, route, risk, privileges and equipment require specialist verification."
+    },
+    {
+      "id": "network-readiness",
+      "title": "Cross-branch readiness and education",
+      "description": "Case conference, synthetic simulation, transfer planning, equipment readiness and quality review.",
+      "boundary": "Training and planning content is not an emergency or clinical acceptance pathway."
+    }
+  ],
+  "networkRoles": [
+    {
+      "title": "Principal / deputy EVT physician",
+      "summary": "Records the specialist review outcome, leads clinical governance, and coordinates unavailable/alternate pathways."
+    },
+    {
+      "title": "Source-branch stroke clinician",
+      "summary": "Creates a verified consultation request, maintains source care, and supplies updates."
+    },
+    {
+      "title": "Receiving-branch clinician",
+      "summary": "Confirms capacity and handoff readiness; acknowledgment alone is not acceptance."
+    },
+    {
+      "title": "Angio / radiology team",
+      "summary": "Verifies room, staff, device-class and imaging readiness through the internal system."
+    },
+    {
+      "title": "Nursing / transport coordinator",
+      "summary": "Coordinates read-back, departure, arrival and physical handoff."
+    },
+    {
+      "title": "IT / security / quality",
+      "summary": "Operates SSO, internal data storage, audit, monitoring, incident response and approved metrics."
+    }
+  ],
+  "workflowStates": [
+    {
+      "state": "CONSULT_REQUESTED",
+      "owner": "Source branch",
+      "meaning": "Verified request submitted through the approved internal service."
+    },
+    {
+      "state": "ACKNOWLEDGED",
+      "owner": "Receiving/principal team",
+      "meaning": "Request has been seen; this is not clinical acceptance."
+    },
+    {
+      "state": "UNDER_REVIEW",
+      "owner": "Principal/deputy and receiving clinicians",
+      "meaning": "Clinical and operational review is in progress."
+    },
+    {
+      "state": "ACCEPTED / ALTERNATE / DECLINED",
+      "owner": "Authorized clinical reviewer",
+      "meaning": "Explicit human-recorded coordination outcome with current version and reason."
+    },
+    {
+      "state": "TRANSFER_PLANNED",
+      "owner": "Source and receiving teams",
+      "meaning": "Destination and physical handoff plan are confirmed."
+    },
+    {
+      "state": "DEPARTED",
+      "owner": "Source/transport team",
+      "meaning": "Physical departure is confirmed."
+    },
+    {
+      "state": "ARRIVED / ANGIO_READY",
+      "owner": "Receiving team",
+      "meaning": "Arrival handoff and room/team readiness are separately confirmed."
+    },
+    {
+      "state": "CLOSED",
+      "owner": "Case coordinator / authorized clinician",
+      "meaning": "Coordination episode and required handoff are complete."
+    }
+  ],
+  "toolClasses": [
+    "Arterial access and introducer support",
+    "Guide, balloon-guide and distal-access catheters",
+    "Microcatheters and microwires",
+    "Aspiration catheters and aspiration systems",
+    "Stent retriever systems",
+    "Compliant and non-compliant balloons",
+    "Intracranial and extracranial stents where approved",
+    "Coils, intrasaccular and flow-diversion devices where approved",
+    "Dural AV fistula embolic-agent and microcatheter support",
+    "Closure, hemostasis and pressure-monitoring systems",
+    "Contrast injectors, DSA, 3D rotational angiography and cone-beam imaging"
+  ],
+  "angioPropertyChecklist": [
+    "Site and controlled internal room identity",
+    "Monoplane or biplane system type and software version",
+    "Detector size, resolution and DSA/roadmap modes",
+    "3D rotational angiography and cone-beam CT capability",
+    "Dose-reference, dose-area product and protocol review",
+    "Table loading, positioning, anesthesia and C-arm access",
+    "Power-injector compatibility and DICOM/PACS transfer",
+    "Approved internal image-review and consultation pathway",
+    "Staffing hours, on-call support and backup room",
+    "Preventive maintenance, downtime and backup-power status",
+    "Locally approved procedure and device-class support",
+    "Named radiology/biomedical readiness owner and verification time"
+  ],
+  "branchDirectory": [],
+  "branchTemplate": {
+    "name": "Internal configuration required",
+    "role": "source | receiving | backup",
+    "verified": false,
+    "publicContact": null,
+    "internalContactSource": "Hospital-managed directory only",
+    "evtCoverage": "unknown — verify",
+    "angioRooms": "unknown — verify",
+    "backupBranch": "not configured",
+    "lastVerifiedAt": null
+  },
+  "rolloutPhases": [
+    {
+      "phase": "0",
+      "title": "Authorization and ownership",
+      "deliverable": "Official sponsor, principal/deputy role, branch roster, scope and approval path."
+    },
+    {
+      "phase": "1",
+      "title": "Capability and readiness inventory",
+      "deliverable": "Public non-PHI capability page and private branch, contact, team and equipment verification."
+    },
+    {
+      "phase": "2",
+      "title": "Synthetic cross-branch simulation",
+      "deliverable": "Acknowledgment, review, transfer, retry, conflict and downtime drills using no patient data."
+    },
+    {
+      "phase": "3",
+      "title": "Internal service foundation",
+      "deliverable": "Hospital SSO, RBAC, transaction database, audit, monitoring, backup and support."
+    },
+    {
+      "phase": "4",
+      "title": "Approved read-only HIS/PACS pilot",
+      "deliverable": "Verified patient/encounter match and approved clinical/imaging references; no clinical write-back."
+    },
+    {
+      "phase": "5",
+      "title": "Controlled live coordination pilot",
+      "deliverable": "One approved hub and limited source branches with monitored notifications and mandatory phone fallback."
+    },
+    {
+      "phase": "6",
+      "title": "Network expansion and outcome review",
+      "deliverable": "Additional branches after readiness evidence, quality review and formal change control."
+    }
+  ],
+  "publicSafety": {
+    "notice": "Draft planning page; not an emergency or live clinical communication channel.",
+    "noPublicPatientData": "Do not enter names, chart numbers, phone numbers, timestamps, message text, images or other patient information.",
+    "contactPolicy": "Use the hospital-approved telephone/directory process until an internally approved EVT service is live."
+  }
+}

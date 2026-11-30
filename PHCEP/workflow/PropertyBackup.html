@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <base target="_top">
+  <title>Private property backup</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 760px; margin: 24px auto; padding: 16px; }
+    label { display: block; margin: 12px 0; }
+    input, button { font: inherit; padding: 8px; }
+    #status { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .warning { color: #962222; }
+  </style>
+</head>
+<body>
+  <h1>Private Apps Script property backup</h1>
+  <p>All Script Property names and actual values from this project are included.
+    Render environment variables and Document/User Properties are not included.</p>
+  <p class="warning">Runtime properties may include patient or user information.
+    Use an institution-approved account and storage location.
+    Keep the password in your password manager: it cannot be recovered.</p>
+  <label>Password (at least 16 characters)
+    <input id="password" type="password" autocomplete="new-password">
+  </label>
+  <label>Repeat password
+    <input id="repeat" type="password" autocomplete="new-password">
+  </label>
+  <button id="backup" type="button">Encrypt and save private Drive backup</button>
+  <p id="status" role="status"></p>
+  <a id="link" hidden rel="noopener noreferrer">Open encrypted file in Drive, then download it</a>
+  <hr>
+  <h2>Read a backup later</h2>
+  <p>Select the downloaded encrypted JSON file and enter its original password above.
+    Decryption happens in this browser; this operation does not upload the file.</p>
+  <input id="file" type="file" accept=".json,application/json">
+  <button id="decrypt" type="button">Decrypt and download actual values</button>
+  <p class="warning">The decrypted download contains plaintext credentials.
+    Import it into an approved password manager; do not email, commit, or share it.</p>
+  <script>
+    function backupBase64(bytes) {
+      let text = '';
+      for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+      return btoa(text);
+    }
+
+    function backupBytes(text) {
+      return Uint8Array.from(atob(text), function(char) { return char.charCodeAt(0); });
+    }
+
+    async function backupKey(password, salt) {
+      const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password),
+        'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey({
+        name: 'PBKDF2', salt: salt, iterations: 600000, hash: 'SHA-256'
+      }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    }
+
+    async function encryptPropertyBackup(payload, password) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await backupKey(password, salt);
+      const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key,
+        new TextEncoder().encode(JSON.stringify(payload)));
+      return {
+        format: 'phcep-encrypted-property-backup', version: 1, cipher: 'AES-256-GCM',
+        kdf: 'PBKDF2-SHA256', iterations: 600000, salt: backupBase64(salt),
+        iv: backupBase64(iv), ciphertext: backupBase64(new Uint8Array(ciphertext))
+      };
+    }
+
+    async function decryptPropertyBackup(envelope, password) {
+      if (!envelope || envelope.format !== 'phcep-encrypted-property-backup' ||
+          envelope.version !== 1 || envelope.cipher !== 'AES-256-GCM' ||
+          envelope.kdf !== 'PBKDF2-SHA256' || envelope.iterations !== 600000 ||
+          typeof envelope.ciphertext !== 'string' || envelope.ciphertext.length > 7000000) {
+        throw new Error('Unsupported or invalid encrypted backup.');
+      }
+      const salt = backupBytes(envelope.salt);
+      const iv = backupBytes(envelope.iv);
+      if (salt.length !== 16 || iv.length !== 12) throw new Error('Invalid salt or IV.');
+      const key = await backupKey(password, salt);
+      let decoded;
+      try {
+        decoded = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key,
+          backupBytes(envelope.ciphertext));
+      } catch {
+        throw new Error('Decryption failed: wrong password or damaged backup.');
+      }
+      const payload = JSON.parse(new TextDecoder().decode(decoded));
+      if (payload.format !== 'phcep-script-properties' || payload.version !== 1 ||
+          !payload.scriptProperties || typeof payload.scriptProperties !== 'object' ||
+          Array.isArray(payload.scriptProperties)) throw new Error('Invalid backup contents.');
+      return payload;
+    }
+
+    if (typeof document !== 'undefined') {
+      const status = document.getElementById('status');
+      const password = document.getElementById('password');
+      const repeat = document.getElementById('repeat');
+      const backup = document.getElementById('backup');
+      const decrypt = document.getElementById('decrypt');
+      const link = document.getElementById('link');
+      const busy = function(value) { backup.disabled = value; decrypt.disabled = value; };
+      const fail = function(message) {
+        status.textContent = message;
+        password.value = '';
+        repeat.value = '';
+        busy(false);
+      };
+      backup.addEventListener('click', function() {
+        link.hidden = true;
+        if (password.value.length < 16 || password.value !== repeat.value) {
+          status.textContent = 'Enter matching passwords with at least 16 characters.';
+          return;
+        }
+        if (!window.confirm('Include ALL Script Properties, including actual secrets and private runtime state?')) return;
+        busy(true);
+        status.textContent = 'Reading properties and encrypting in this browser...';
+        let phrase = password.value;
+        password.value = '';
+        repeat.value = '';
+        google.script.run.withSuccessHandler(async function(payload) {
+          let envelope;
+          try {
+            envelope = await encryptPropertyBackup(payload, phrase);
+          } catch {
+            phrase = '';
+            payload = null;
+            fail('Encryption failed. No backup file was saved.');
+            return;
+          }
+          phrase = '';
+          payload = null;
+          status.textContent = 'Saving encrypted file to private Drive storage...';
+          google.script.run.withSuccessHandler(function(result) {
+            link.href = result.url;
+            link.textContent = 'Open ' + result.name + ' in Drive, then download it';
+            link.hidden = false;
+            status.textContent = 'Encrypted backup saved. Verify it by decrypting a downloaded copy.';
+            busy(false);
+          }).withFailureHandler(function() {
+            fail('Drive save could not be confirmed. Check Drive before retrying.');
+          }).saveEncryptedPropertyBackup(envelope);
+        }).withFailureHandler(function() {
+          phrase = '';
+          fail('Could not read properties. Check the owner-only deployment and authorization.');
+        }).readPropertiesForEncryptedBackup();
+      });
+      decrypt.addEventListener('click', async function() {
+        const file = document.getElementById('file').files[0];
+        if (!file || file.size > 7500000 || !password.value) {
+          status.textContent = 'Select an encrypted backup below 7.5 MB and enter its password.';
+          return;
+        }
+        if (!window.confirm('Download plaintext credentials to this computer? Do not use shared or synced storage.')) return;
+        busy(true);
+        try {
+          const payload = await decryptPropertyBackup(JSON.parse(await file.text()), password.value);
+          const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)],
+            { type: 'application/json' }));
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          anchor.download = 'PHCEP-properties-PRIVATE.json';
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+          setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+          status.textContent = 'Decrypted download requested. Protect the plaintext file and close this page.';
+        } catch {
+          status.textContent = 'Could not decrypt: wrong password, damaged file, or unsupported backup.';
+        } finally {
+          password.value = '';
+          repeat.value = '';
+          busy(false);
+        }
+      });
+    }
+  </script>
+</body>
+</html>

@@ -113,6 +113,12 @@ function phcepRelevance_(query, candidate, floor) {
  * Rank curated QA items. Relevance must pass the threshold first; importance
  * (max +0.05) and usage frequency (max +0.03) only reorder relevant candidates.
  */
+function phcepMatchBonus_(importance, frequency) {
+  var level = phcepNormalizeImportance_(importance).value;
+  var count = Math.max(0, Number(frequency) || 0);
+  return (level ? 0.01 * level : 0) + Math.min(0.03, 0.01 * Math.log10(1 + count));
+}
+
 function phcepRankSuggestions_(message, items, options) {
   options = options || {};
   var limit = Math.max(1, Math.min(10, Number(options.limit) || PHCEP_MATCH_DEFAULTS_.limit));
@@ -127,9 +133,7 @@ function phcepRankSuggestions_(message, items, options) {
       relevance = Math.max(relevance, phcepRelevance_(query, phcepNormalizeMatchText_(question), threshold));
     });
     if (relevance < threshold) return;
-    var importance = phcepNormalizeImportance_(item.importance).value;
-    var frequency = Math.max(0, Number(item.frequency) || 0);
-    var bonus = (importance ? 0.01 * importance : 0) + Math.min(0.03, 0.01 * Math.log10(1 + frequency));
+    var bonus = phcepMatchBonus_(item.importance, item.frequency);
     var candidate = { reply: item.reply, relevance: relevance, score: relevance + bonus,
       row: item.row || index + 2, order: index };
     var existing = best[item.reply];
@@ -206,15 +210,31 @@ function phcepSuggestionLimit_() {
   return Number.isInteger(configured) && configured >= 1 && configured <= 10 ? configured : PHCEP_MATCH_DEFAULTS_.limit;
 }
 
-/** Writes the H dropdown for one LINE對話 row. Never edits I and never sends. */
-function phcepApplySuggestions_(ss, sheet, row, message) {
-  var suggestions = phcepRankSuggestions_(message, phcepReadQA_(ss), { limit: phcepSuggestionLimit_() })
+function phcepSuggestionValues_(message, search, catalogue) {
+  var suggestions = phcepRankSuggestions_(message, catalogue.qa, { limit: catalogue.limit })
     .map(function(item) { return item.reply; });
-  var cell = sheet.getRange(row, 8);
-  cell.clearDataValidations();
-  if (suggestions.length) {
-    cell.setDataValidation(SpreadsheetApp.newDataValidation()
-      .requireValueInList(suggestions, true).setAllowInvalid(false).build());
+  if (typeof phcepDriveChoices_ === 'function') {
+    suggestions = suggestions.concat(phcepDriveChoices_(search || message, catalogue.drive, catalogue.qa, catalogue.driveImportance),
+      [PHCEP_DRIVE_BROWSE_, PHCEP_DRIVE_REFRESH_]);
   }
+  return suggestions;
+}
+
+function phcepSuggestionValidation_(suggestions) {
+  return suggestions.length ? SpreadsheetApp.newDataValidation()
+    .requireValueInList(suggestions, true).setAllowInvalid(false).build() : null;
+}
+
+/** Writes H only. A supplied catalogue is scoped to this locked operation, not cached across edits. */
+function phcepApplySuggestions_(ss, sheet, row, message, catalogue) {
+  catalogue = catalogue || { qa: phcepReadQA_(ss),
+    drive: typeof phcepDriveItems_ === 'function' ? phcepDriveItems_(ss) : [] };
+  var searchColumn = typeof phcepDriveSearchColumn_ === 'function' ? phcepDriveSearchColumn_(sheet) : 0;
+  var search = searchColumn ? String(sheet.getRange(row, searchColumn).getValue() || '').trim() : '';
+  var suggestions = phcepSuggestionValues_(message, search, Object.assign({}, catalogue, { limit: phcepSuggestionLimit_() }));
+  var cell = sheet.getRange(row, 8);
+  var validation = phcepSuggestionValidation_(suggestions);
+  if (validation) cell.setDataValidation(validation);
+  else cell.clearDataValidations();
   return suggestions;
 }

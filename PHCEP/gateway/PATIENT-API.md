@@ -33,6 +33,12 @@ Render `/api/preview` and `/api/extract` → signed, locked NHI Apps Script → 
 top-of-sheet DRAFT row. Only the server-to-server signing secret authenticates the
 Apps Script transport; it is never sent to Tampermonkey.
 
+The separately gated HaH prototype uses the same Apps Script patient receiver
+and a separate worksheet. See [HaH installation, safety and API contract](../nhi-sheet-script/HaH-README.md).
+An opt-in [workstation-local bridge pilot](../local-patient/README.md) avoids
+routing patient requests through Render but still uses Google Apps Script and
+requires independent institutional review.
+
 ## B. Render Express implementation and deployment
 
 Files:
@@ -333,8 +339,11 @@ must possess its bearer credential. The credential is not embedded in the script
 
 ## D. Updated Tampermonkey configuration
 
-The local userscript is `nhivpn/NHI_High_Risk_Hyperlipidemia.user.js` in the parent
-workspace, outside this GitHub repository. Its configured values are:
+The reviewed Render userscript is
+[`../nhi-cloud/vendor/NHI_High_Risk_Hyperlipidemia.user.js`](../nhi-cloud/vendor/NHI_High_Risk_Hyperlipidemia.user.js).
+The NHI Clinic Cloud build reads this pinned snapshot only to change transport and
+does not alter the Render userscript. For the Render prototype, install the
+reviewed vendor file directly in Tampermonkey. Its configured values are:
 
 ```js
 // @connect      clinical-medicine.onrender.com

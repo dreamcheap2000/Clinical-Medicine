@@ -6,6 +6,11 @@
 !Forms.gs
 !UI.gs
 !Matcher.gs
+!ReplyLibrary.gs
 !Workflow.gs
 !ManualMigration.gs
+!Screenshots.gs
+!ScreenshotInbox.html
+!ScreenshotDrafts.gs
+!CanvasFormat.gs
 !appsscript.json

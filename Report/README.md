@@ -2,6 +2,27 @@
 
 A **self-contained, zero-dependency web application** for recording, classifying, and analysing clinical examination reports. No build step, no server required — open `index.html` directly in a modern browser or host on GitHub Pages.
 
+## Evidence-linked reporting development sandbox
+
+The separate [reporting sandbox](report-assist/index.html) generates draft
+findings from explicitly entered synthetic evidence or reviewed normalized
+duplex/NCS test CSV, with optional source-linked AI wording review.
+Open its HTML directly in Edge; no Node or server is needed
+on the workstation. It does not use this application's archive, historical
+suggestions, browser storage or external scripts.
+
+See the [workstation guide and staged hospital implementation plan](report-assist/IMPLEMENTATION_GUIDE.md).
+It is not connected to PACS, HIS or an AI provider and is not for real patient
+data or clinical signing. Existing archive/classification behavior is unchanged.
+
+An optional [synthetic pixel OCR lab](vision-lab/README.md) builds a separate
+version with locally bundled Tesseract, image bounding boxes and reviewed
+measurement transfer. This variant requires an approved static HTTP(S) host.
+It also includes a synthetic vessel/plaque proposal-review contract, original
+and corrected boxes, reviewer decisions and exportable correction history.
+No actual vessel/plaque model is configured; the proposal fixture is explicitly
+fabricated. Neither variant is a real PACS connector.
+
 ---
 
 ## Supported Exam Types

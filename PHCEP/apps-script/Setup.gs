@@ -7,7 +7,8 @@ const PHCEP_SCHEMAS_ = {
   'PHCEP邀請': ['Nonce', 'LINE ID', 'Source Type', 'Form ID', 'Expires At', 'Used Response ID'],
   'PHCEP表單紀錄': ['Response ID', 'Correlation Nonce', 'Source Type', 'Timestamp', 'LINE ID', 'Answers JSON'],
   'PHCEP隔離': ['Response ID', 'Form ID', 'Timestamp', 'Reason'],
-  'PHCEP回覆歷史': ['Operation ID', 'Event Key', 'Timestamp', 'Draft'],
+  'PHCEP回覆歷史': ['Operation ID', 'Event Key', 'Timestamp', 'Draft', '問題 (原訊息)', '收錄 (勾選)', '操作結果'],
+  'Drive檔案庫': ['File ID', '檔名', '群組', '連結', '關鍵字 (可編輯)', '最近選用', '選用次數', '索引時間', '加入草稿 (勾選)', '操作結果'],
   'PHCEP臨床評分': ['Response ID', '記憶力', '定向感', '判斷與解決問題', '社區事務', '家庭與嗜好', '個人照料', 'CDR（人工）'],
   '收錄集合': ['Collection Key', '狀態', '問題 (病患訊息)', '回覆', '來源', '已發送', '重要性 (1-5，選填)', 'Event Key', 'Message ID', '列參考', '收錄時間', '收錄者', '審核備註', 'QA ID']
 };
@@ -16,9 +17,10 @@ function phcepConfigurationNames_() {
   const missing = [];
   if (!phcepProperty_('SPREADSHEET_ID')) missing.push('SPREADSHEET_ID');
   if (!phcepProperty_('LINE_CHANNEL_ACCESS_TOKEN', ['CHANNEL_ACCESS_TOKEN'])) missing.push('LINE_CHANNEL_ACCESS_TOKEN');
-  if (!phcepProperty_('LINE_CHANNEL_SECRET', ['CHANNEL_SECRET'])) missing.push('LINE_CHANNEL_SECRET');
+  const lineSecret = phcepProperty_('LINE_CHANNEL_SECRET', ['CHANNEL_SECRET']);
+  if (!phcepValidSecret_(lineSecret)) missing.push('LINE_CHANNEL_SECRET');
   const secret = phcepProperty_('GATEWAY_SIGNING_SECRET');
-  if (!secret || secret.length < 32 || secret === phcepProperty_('LINE_CHANNEL_SECRET', ['CHANNEL_SECRET'])) {
+  if (!phcepValidSecret_(secret, 32) || secret === lineSecret) {
     missing.push('GATEWAY_SIGNING_SECRET');
   }
   if (!phcepProperty_('IMAGE_FOLDER_ID', ['DRIVE_FOLDER_ID'])) missing.push('IMAGE_FOLDER_ID');

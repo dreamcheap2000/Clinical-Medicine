@@ -5,6 +5,7 @@ const express = require('express');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 const { GoogleAuth } = require('google-auth-library');
+const { validSecret, distinctSecret } = require('./config-secrets.cjs');
 
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 const TIMEOUT_MS = 15000;
@@ -40,10 +41,9 @@ class ApiError extends Error {
 }
 
 function configuration(env = process.env) {
-  if (!env.PATIENT_API_TOKEN || env.PATIENT_API_TOKEN.length < 32 ||
-      /REPLACE/i.test(env.PATIENT_API_TOKEN) || /\s/.test(env.PATIENT_API_TOKEN) ||
-      [env.LINE_CHANNEL_SECRET, env.GATEWAY_SIGNING_SECRET,
-        env.PATIENT_APPS_SCRIPT_SIGNING_SECRET].includes(env.PATIENT_API_TOKEN)) {
+  if (!validSecret(env.PATIENT_API_TOKEN, 32) ||
+      !distinctSecret(env.PATIENT_API_TOKEN, env.LINE_CHANNEL_SECRET,
+        env.GATEWAY_SIGNING_SECRET, env.PATIENT_APPS_SCRIPT_SIGNING_SECRET)) {
     throw new Error('Configure PATIENT_API_TOKEN with at least 32 random non-whitespace characters.');
   }
   const mode = env.PATIENT_BACKEND || 'GOOGLE_SHEETS';
@@ -70,6 +70,10 @@ function configuration(env = process.env) {
     config.sheetId = env.GOOGLE_SHEET_ID;
     config.tab = env.GOOGLE_SHEET_TAB || 'NHI高血脂個案';
   } else if (mode === 'APPS_SCRIPT') {
+    if (typeof env.PHCEP_PATIENT_APPS_SCRIPT_URL !== 'string' ||
+        env.PHCEP_PATIENT_APPS_SCRIPT_URL !== env.PHCEP_PATIENT_APPS_SCRIPT_URL.trim()) {
+      throw new Error('Configure PHCEP_PATIENT_APPS_SCRIPT_URL.');
+    }
     let url;
     try {
       url = new URL(env.PHCEP_PATIENT_APPS_SCRIPT_URL);
@@ -83,9 +87,13 @@ function configuration(env = process.env) {
       throw new Error('Invalid PHCEP_PATIENT_APPS_SCRIPT_URL.');
     }
     const secret = env.PATIENT_APPS_SCRIPT_SIGNING_SECRET;
-    if (!secret || secret.length < 32 || /REPLACE/i.test(secret) ||
-        secret === config.token) {
-      throw new Error('Configure a distinct PATIENT_APPS_SCRIPT_SIGNING_SECRET.');
+    if (!validSecret(secret, 32) ||
+        !distinctSecret(secret, config.token, env.LINE_CHANNEL_SECRET, env.GATEWAY_SIGNING_SECRET)) {
+      throw new Error('Configure a distinct, valid PATIENT_APPS_SCRIPT_SIGNING_SECRET.');
+    }
+    if (typeof env.PHCEP_APPS_SCRIPT_URL === 'string' &&
+        env.PHCEP_APPS_SCRIPT_URL.trim() === url.href) {
+      throw new Error('PHCEP_PATIENT_APPS_SCRIPT_URL must be separate from the LINE deployment.');
     }
     config.url = url.href;
     config.signingSecret = secret;
@@ -188,7 +196,9 @@ function appsScriptBackend(config, fetcher = fetch) {
     pending: () => call('patient.pending', {}),
     complete: rowId => call('patient.complete', { rowId }),
     preview: patient => call('patient.preview', { patient }),
-    extract: payload => call('patient.extract', payload)
+    extract: payload => call('patient.extract', payload),
+    hahRead: recordId => call('hah.read', { recordId }),
+    hahExtract: payload => call('hah.extract', payload)
   };
 }
 
@@ -303,6 +313,37 @@ function createApp(config, backend) {
     }
     next();
   });
+  for (const [path, method] of [['read', 'hahRead'], ['extract', 'hahExtract']]) {
+    app.post('/api/hah/' + path, express.json({ limit: '16kb', strict: true }), async (req, res) => {
+      if (!config.hahEnabled) throw new ApiError(503, 'HAH_DISABLED');
+      if (!req.is('application/json')) throw new ApiError(415, 'JSON_REQUIRED');
+      if (Object.keys(req.query).length || !req.body || Array.isArray(req.body))
+        throw new ApiError(400, 'HAH_INVALID_REQUEST');
+      const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (path === 'read') {
+        if (Object.keys(req.body).join() !== 'recordId' ||
+            typeof req.body.recordId !== 'string' || !idPattern.test(req.body.recordId))
+          throw new ApiError(400, 'HAH_INVALID_REQUEST');
+      } else if (Object.keys(req.body).sort().join() !== 'fields,requestId' ||
+          typeof req.body.requestId !== 'string' || !idPattern.test(req.body.requestId) ||
+          !req.body.fields || typeof req.body.fields !== 'object' || Array.isArray(req.body.fields)) {
+        throw new ApiError(400, 'HAH_INVALID_REQUEST');
+      }
+      if (typeof backend[method] !== 'function') throw new ApiError(503, 'LOCKED_WRITER_REQUIRED');
+      const result = await backend[method](path === 'read' ? req.body.recordId : req.body);
+      if (!result || result.success !== true || typeof result.recordId !== 'string' ||
+          !idPattern.test(result.recordId)) throw new ApiError(502, 'INVALID_HAH_RESPONSE');
+      if (path === 'read') {
+        if (result.recordId !== req.body.recordId || !result.fields ||
+            typeof result.fields !== 'object' || Array.isArray(result.fields))
+          throw new ApiError(502, 'INVALID_HAH_RESPONSE');
+        res.json({ success: true, recordId: result.recordId, fields: result.fields });
+      } else {
+        if (result.workflowStatus !== 'DRAFT') throw new ApiError(502, 'INVALID_HAH_RESPONSE');
+        res.json({ success: true, recordId: result.recordId, workflowStatus: 'DRAFT' });
+      }
+    });
+  }
   app.get('/api/pending', async (req, res) => {
     if (Object.keys(req.query).length) throw new ApiError(400, 'INVALID_QUERY');
     res.json(validateResult(await backend.pending(), true));

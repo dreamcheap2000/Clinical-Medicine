@@ -1,0 +1,25 @@
+<section aria-labelledby="region-title">
+  <h2 id="region-title">Vessel / plaque proposal review (synthetic contract test)</h2>
+  <p class="warning"><strong>No vessel/plaque detector is configured.</strong>
+    This fixture has illustrative shapes and explicitly fabricated proposals, not AI-inferred anatomy.
+    Generic OCR or segmentation does not establish vessel identity or plaque diagnosis.
+    Real ultrasound model selection, approved data and validation remain required.</p>
+  <button type="button" disabled>Ultrasound model inference unavailable</button>
+  <button id="region-fixture" type="button">Load invented region-review fixture</button>
+  <p>Original source phantom and proposed/corrected boxes (orange original, green corrected, red rejected).
+    This is not an ultrasound image and has no physical measurement calibration.</p>
+  <canvas id="region-canvas" width="800" height="320" aria-label="Invented vessel and plaque review phantom"></canvas>
+  <label>Versioned synthetic proposal JSON (no image upload)
+    <textarea id="region-json" rows="6" maxlength="40000"></textarea>
+  </label>
+  <button id="region-load" type="button">Validate proposals for current test image</button>
+  <button id="region-add" type="button" disabled>Add manually identified missed candidate</button>
+  <div id="region-reviews"></div>
+  <label><input id="region-confirm" type="checkbox" disabled> I reviewed all candidates against this invented source,
+    including missing/uncertain findings, and approve replacing previous region-review findings only.</label>
+  <button id="region-apply" type="button" disabled>Apply reviewed region findings and record feedback</button>
+  <p>Accept, reject or correct each proposal, with a reason and a separate review checkbox.
+    Edits revoke confirmation. Uncertain stays uncertain; rejected proposals do not imply normality.
+    Other report evidence is preserved. Export the synthetic review history below to retain corrections across days.</p>
+  <p id="region-status" role="status" aria-live="polite"></p>
+</section>

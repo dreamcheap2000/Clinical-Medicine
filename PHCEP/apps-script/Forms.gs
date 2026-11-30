@@ -288,7 +288,8 @@ function phcepEnsureTextItem_(form, props, key, title) {
 function phcepInvitationSignature_(payload) {
   const secret = phcepProperty_('GATEWAY_SIGNING_SECRET');
   const lineSecret = phcepProperty_('LINE_CHANNEL_SECRET', ['CHANNEL_SECRET']);
-  if (!secret || secret.length < 32 || (lineSecret && secret === lineSecret)) {
+  if (!phcepValidSecret_(secret, 32) || !phcepValidSecret_(lineSecret) ||
+      secret === lineSecret) {
     throw new Error('GATEWAY_SIGNING_SECRET must be at least 32 characters and distinct from the LINE secret.');
   }
   return Utilities.base64EncodeWebSafe(

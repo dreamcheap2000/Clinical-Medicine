@@ -25,6 +25,24 @@ passed the advisory check, keeping both runtime JSON stacks patched.
 The compatibility module keeps strict Jackson 2 envelope parsing; upstream marks
 it deprecated for removal in Boot 4.3, not removed or unsupported in 4.1.
 
+== Taiwan FHIR and HL7 v2 boundary
+
+The service includes a separate, disabled-by-default interoperability boundary
+for TW Core 1.0.0 / FHIR R4.0.1 normalization and HL7 v2 ADT/ORU conversion.
+It validates a minimum-necessary PHCEP subset, pseudonymizes source resource
+identifiers, never exports names/narratives/attachments, and does not write to
+Apps Script or any Sheet.
+
+See link:INTEROPERABILITY.md[PHCEP TW Core FHIR and HL7 v2 interoperability] for
+the signing envelope, supported profiles/messages, safe errors, source
+allowlist, pseudonymization, audit integration and production deployment gates.
+
+The endpoints are `/internal/interoperability/fhir/normalize` and
+`/internal/interoperability/hl7-v2/normalize`. Enable them only on a
+hospital-controlled internal network. They are not a public FHIR server and
+do not replace the official TW Core validator, SSO/RBAC, patient matching,
+MLLP integration engine, durable audit storage or clinical approval.
+
 == Build and run
 
 [source,shell]
@@ -51,6 +69,9 @@ Deploy behind internal HTTPS/access controls; plain embedded HTTP listens on
 not enable debug/trace HTTP logging. Configure gateway/proxy request timeouts
 above the downstream POST plus optional GET budget (20 seconds). Use a managed
 process/container supervisor for production.
+
+Interoperability environment variables are documented in `.env.example`.
+Java does not automatically load that file.
 
 == Contract
 

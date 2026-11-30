@@ -7,7 +7,7 @@ var PHCEP_OVERVIEW_SHEET_ = '總覽';
 var PHCEP_OVERVIEW_TITLE_ = 'PHCEP 總覽';
 var PHCEP_OVERVIEW_ROWS_ = 30;
 var PHCEP_COLLECTION_SHEET_ = '收錄集合';
-var PHCEP_OVERVIEW_LINKS_ = ['LINE對話', 'QA知識庫', '收錄集合', 'PHCEP事件', 'PHCEP請求', 'PHCEP寄件匣',
+var PHCEP_OVERVIEW_LINKS_ = ['LINE對話', 'QA知識庫', '收錄集合', 'Drive檔案庫', 'PHCEP事件', 'PHCEP請求', 'PHCEP寄件匣',
   'PHCEP邀請', 'PHCEP表單紀錄', 'PHCEP隔離', 'PHCEP臨床評分', 'PHCEP回覆歷史'];
 var PHCEP_LINE_CONTROL_HEADERS_ = ['操作動作', '確認執行 (勾選)', '收錄來源', '重要性 (1-5，選填)',
   '收錄 (勾選)', '媒體檔名 (修改即改名)', '操作結果'];
@@ -204,6 +204,7 @@ function phcepMigrateLayout_(ss, trusted) {
   line.getRange(1, extension.layout.confirm).setNote('勾選即發送 I 欄草稿；批次請只在本欄多列填入 TRUE，不需選擇操作動作。');
   line.getRange(1, extension.layout.collect).setNote('勾選即收錄全部內容（含媒體、草稿、最新及歷史回覆）；沒有回覆也能收錄，且不會發送訊息。');
   phcepApplyQAValidations_(ss.getSheetByName('QA知識庫'));
+  phcepEnsureReplyControls_(ss);
   var collections = ss.getSheetByName(PHCEP_COLLECTION_SHEET_);
   phcepApplyColumnValidation_(collections, 2, phcepListValidation_(PHCEP_COLLECTION_STATUSES_));
   phcepApplyColumnValidation_(collections, 7, phcepListValidation_(PHCEP_IMPORTANCE_VALUES_));
@@ -304,9 +305,11 @@ function migratePHCEPReplyLinks() {
 }
 
 function phcepConversationSnapshot_(ss, sheet, row, layout) {
-  var values = sheet.getRange(row, 1, 1, 12).getValues()[0];
+  var range = sheet.getRange(row, 1, 1, layout.end);
+  var values = range.getValues()[0];
+  var richValues = range.getRichTextValues()[0];
   var question = phcepPlainText_(values[5]).trim();
-  var mediaUrl = phcepCellLink_(sheet.getRange(row, 7));
+  var mediaUrl = phcepRichLinks_(values[6], richValues[6])[0] || '';
   if (mediaUrl && question.indexOf(mediaUrl) === -1) question += (question ? '\n' : '') + mediaUrl;
   var parts = [];
   var seen = [];
@@ -317,23 +320,26 @@ function phcepConversationSnapshot_(ss, sheet, row, layout) {
       parts.push({ label: label, text: text });
     }
   };
-  var linkedText = function(cell) { return phcepLinkedText_(cell.getValue(), cell.getRichTextValue()); };
-  add('最新回覆', linkedText(sheet.getRange(row, 10)));
-  add('草稿 (未發送)', linkedText(sheet.getRange(row, 9)));
+  var linkedText = function(column) { return phcepLinkedText_(values[column - 1], richValues[column - 1]); };
+  add('最新回覆', linkedText(10));
+  add('草稿 (未發送)', linkedText(9));
   PHCEP_LINE_HISTORY_HEADERS_.forEach(function(header, index) {
-    add('歷史回覆 前' + (index + 1), linkedText(sheet.getRange(row, layout.historyStart + index)));
+    add('歷史回覆 前' + (index + 1), linkedText(layout.historyStart + index));
   });
   var history = ss.getSheetByName('PHCEP回覆歷史');
   var identity = String(values[10] || values[0] || '');
   if (history && history.getLastRow() > 1) {
-    history.getRange(2, 1, history.getLastRow() - 1, 4).getValues().reverse().forEach(function(record, index) {
-      var historyRow = history.getLastRow() - index;
+    var count = history.getLastRow() - 1;
+    var records = history.getRange(2, 1, count, 4).getValues();
+    var richReplies = history.getRange(2, 4, count, 1).getRichTextValues();
+    for (var index = count - 1; index >= 0; index--) {
+      var record = records[index];
       if (String(record[1]) === identity) {
-        add('歷史回覆', linkedText(history.getRange(historyRow, 4)));
+        add('歷史回覆', phcepLinkedText_(record[3], richReplies[index][0]));
       }
-    });
+    }
   }
-  var importance = phcepNormalizeImportance_(sheet.getRange(row, layout.importance).getValue());
+  var importance = phcepNormalizeImportance_(values[layout.importance - 1]);
   if (!importance.ok) throw new Error(importance.error);
   return {
     question: question, mediaUrl: mediaUrl,
@@ -347,9 +353,10 @@ function phcepConversationSnapshot_(ss, sheet, row, layout) {
 
 function phcepFindCollectionRow_(collections, eventKey, messageId) {
   if (!eventKey && !messageId) throw new Error('Stable message identity required.');
-  var rows = collections.getLastRow() > 1 ? collections.getRange(2, 8, collections.getLastRow() - 1, 2).getValues() : [];
+  var rows = collections.getLastRow() > 1 ? collections.getRange(2, 5, collections.getLastRow() - 1, 5).getValues() : [];
   for (var i = 0; i < rows.length; i++) {
-    if ((eventKey && String(rows[i][0]) === eventKey) || (messageId && String(rows[i][1]) === messageId)) return i + 2;
+    if (rows[i][0] === '歷史回覆' || rows[i][0] === '歷史單筆回覆') continue;
+    if ((eventKey && String(rows[i][3]) === eventKey) || (messageId && String(rows[i][4]) === messageId)) return i + 2;
   }
   return 0;
 }
@@ -397,6 +404,8 @@ function phcepSyncCollectedRow_(sheet, row) {
   var layout = phcepLineLayout_(sheet);
   if (!layout) return true;
   try {
+    var collections = sheet.getParent().getSheetByName(PHCEP_COLLECTION_SHEET_);
+    if (collections && collections.getLastRow() < 2) return true;
     var result = phcepCollectRow_(sheet.getParent(), sheet, row, layout, '', true);
     if (/^[❌⚠️]/.test(result)) {
       phcepSetLineStatus_(sheet, row, layout, result);

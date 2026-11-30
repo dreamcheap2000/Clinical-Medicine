@@ -3,8 +3,50 @@
 This directory provides **code provisioning**, not a live deployment. No Google
 Sheet, Form, LINE channel, or cloud service was created/deployed by this PR.
 All IDs/URLs returned by setup come from the authorized operator's actual account.
-The clinical frontend (`app.js`, `index.html`, `style.css`) and reference documents
-are unchanged. The Central/Peripheral **clinical** route is unrelated to backend mode.
+The Central/Peripheral **clinical** route is unrelated to backend mode.
+
+New clinician or operator? Start with the [PHCEP Operations Workbook](WORKBOOK.md).
+It contains a role-based quick start, end-to-end use cases, every secret/property
+name, deployment checklists, safe diagnostics, and the Spring Boot migration plan.
+This README remains the implementation-level reference.
+
+For the single-entry module design, staged screenshot/LINE workflow, HCP/patient/
+family/carer privileges, and future Edge AI, telemedicine, e-payment and
+community services, see the [PHCEP Portal Roadmap](PORTAL_ROADMAP.md). The public
+portal is a directory/launcher only; it does not authenticate roles or accept PHI.
+
+## Public entry and operator boundary
+
+```text
+GitHub Pages
+  ├─ public LINE add-friend button: https://lin.ee/UMzVQIl
+  ├─ public education/reference articles
+  └─ collapsed professional tools
+       └─ browser-local links to an approved Sheet or Screenshot Drop deployment
+
+LINE OA -> verified Render /webhook -> canonical Apps Script -> private Sheet/Drive
+HCP -> canonical Sheet screenshot notebook -> save to approved Drive
+    -> append links to one I-column draft -> manually review -> explicit send
+```
+
+The public portal contains no webhook, access token, Sheet ID, patient list,
+private screenshot or payment field. Public messages enter only through the
+configured LINE webhook and are handled by the controlled backend. A public
+GitHub Pages visit does not authenticate the user, and choosing a portal role
+does not grant Sheet, LINE, Drive or clinical access. Use the official LINE OA
+button for communication and 119/hospital emergency channels for urgent care.
+
+For the independent multi-clinic NHI/Edge pilot, see
+[`nhi-cloud/`](nhi-cloud/README.md). It is separate from this LINE gateway and
+requires its own service, database, OAuth client and approved clinic onboarding.
+
+The optional [NHI patient API](gateway/PATIENT-API.md) adds authorized patient
+routes to this same Render gateway and preserves its LINE webhook contract.
+It requires a dedicated, clinician-reviewed patient worksheet; it does not
+automatically turn LINE messages or existing Forms responses into NHI enrollment
+records. Leave `PATIENT_API_ENABLED=false` until its configuration is ready.
+HIS P8901B/P8902B xlsx exports are imported as `DRAFT` rows by a separate script bound
+to the NHI spreadsheet ([`nhi-sheet-script/`](nhi-sheet-script/)); see the patient API guide.
 
 ## Architecture
 
@@ -37,11 +79,13 @@ diagnosis, CDR scoring, reply, mirroring, or automatic backend failover.
 
 ## Canonical source and prerequisites
 
-Upload **only** the `.gs` files and `appsscript.json` inside `PHCEP/apps-script/`
-to the verified PHCEP Apps Script project. Do not upload the four `.gs.txt` reference
-files, `PHCEP/appsscript.json`, tests, gateway, or Java source. Do not combine this
-project with the unrelated top-level `apps-script/` project: its endpoints, triggers,
-workflow, and auto-reply behavior are not the PHCEP contract.
+Upload **only** the allowlisted `.gs` files, `ScreenshotInbox.html`, and
+`appsscript.json` inside `PHCEP/apps-script/` to the verified PHCEP Apps Script
+project. The authoritative upload list is in `.claspignore` and the deployment
+runners. Do not upload the four `.gs.txt` reference files, `PHCEP/appsscript.json`,
+tests, gateway, or Java source. Do not combine this project with the unrelated
+top-level `apps-script/` project: its endpoints, triggers, workflow, and
+auto-reply behavior are not the PHCEP contract.
 
 Use Node 22+ for the gateway, Java 17+ and Maven 3.6.3+ for Spring.
 The Spring module pins its release in `PHCEP/spring-boot/pom.xml`; dependency
@@ -52,6 +96,12 @@ and the official Jackson 2 compatibility module; it is not pinned to the older
 3.5 line merely because that release still exists in Maven Central.
 The Maven BOM overrides patch both Jackson 2 and 3 after advisory checks flagged
 the initially managed versions.
+
+The Spring service also contains a separate, disabled-by-default internal
+TW Core FHIR R4.0.1 / HL7 v2 normalization boundary. It is documented in
+[spring-boot/INTEROPERABILITY.md](spring-boot/INTEROPERABILITY.md) and must not
+be exposed through GitHub Pages, the public Render gateway, LINE, or Apps
+Script. It is not a full FHIR server or permission to receive real clinical data.
 
 For optional clasp use, copy `PHCEP/apps-script/.clasp.json.example` to
 `PHCEP/apps-script/.clasp.json`, replace the placeholder with your **script** ID,
@@ -146,7 +196,8 @@ manager access separately from ordinary spreadsheet editing.
    update `/exec`. Keep Google deployment IDs private where practical.
 8. Deploy the Node gateway behind HTTPS. Supply its runtime environment, using
    `PHCEP/gateway/.env.example` as the name/placeholder template (Node does not
-   automatically load it). Run `npm start` from `PHCEP/gateway`. Restrict outbound
+   automatically load it). Install declared dependencies with `npm ci --ignore-scripts`,
+   then run `npm start` from `PHCEP/gateway`. Restrict outbound
    networking to configured Google destinations, and inbound request/rate limits
    at your proxy; redact request bodies/headers and downstream exceptions from
    proxy/platform/APM logs too.
@@ -169,7 +220,9 @@ It requires a non-blank `LINE_CHANNEL_SECRET`, a distinct `GATEWAY_SIGNING_SECRE
 of at least 32 non-padding characters, an explicit `PHCEP_BACKEND_MODE`, and the
 selected mode's canonical HTTPS endpoint. Runtime still defaults an omitted mode
 to `APPS_SCRIPT`; this preflight deliberately requires an explicit deployment choice.
-No dependencies or automatic `.env` loading are added.
+There is no automatic `.env` loading. The optional patient API adds declared
+Express/Google dependencies; leave `PATIENT_API_ENABLED=false` until its
+configuration is ready. When enabled, preflight validates its configuration too.
 
 This is a **local syntax/presence check**, not a connectivity or cross-service
 secret comparison. It cannot verify Google permissions, deployment identity,
@@ -224,6 +277,35 @@ Gateway outcome diagnostics intentionally exclude request bodies, paths, methods
 headers, signatures, tokens, user IDs, message text, exception messages, and full
 backend payloads. Keep proxy/platform/APM logs equally restrictive. Share only
 safe status/reason/error codes, never clinical rows, credentials, or raw requests.
+
+### Google HTTP 403 even when deployment access is Anyone
+
+`backend_http_error {"status":403,"error":null}` followed by gateway 502 can
+mean Google rejected the request before `doPost` ran. This differs from a PHCEP
+JSON error such as `AUTHENTICATION` or `CONFIGURATION`. Confirm the configured
+deployment URL, execute-as owner, and anonymous web-app access first.
+
+If an unsigned empty POST returns Google's HTML **Access denied / Need access**
+page despite those settings, open the exact `/exec` URL while signed in as the
+deployment owner. If Google shows **Authorization needed**, review and restore
+the trusted project's permissions manually. A deployment can still display
+**Anyone** while its owner's authorization needs renewal. Do not make the
+spreadsheet or media folder public, bypass gateway authentication, or rotate LINE
+credentials merely to resolve this Google authorization failure.
+
+After approval, repeat the unsigned empty POST. For a correctly configured PHCEP
+deployment, follow Google's result redirect and expect
+`{"ok":false,"error":"INVALID_ENVELOPE"}` instead of HTML 403. This request contains
+no events and must not write spreadsheet data. Then send a fresh nonclinical LINE
+text and verify both gateway `200 accepted` and its new `LINE對話` row.
+
+LINE Verify sends no message events. If it still reports a timeout while fresh
+messages appear and the gateway logs `200 accepted`, ingestion is restored but
+response latency remains a separate issue. Correlate logs with each test and
+measure cold-start and backend processing time; the gateway currently waits for
+backend acceptance before acknowledging LINE. A healthy `/healthz` alone does not
+prove that this full path meets LINE's response deadline. Do not acknowledge real
+events before durable acceptance just to hide a timeout.
 
 ### Coordinated deployment and secret rotation
 
@@ -289,6 +371,150 @@ recipient/content. Patient media remains private; LINE cannot render private
 Drive downloads, and the integration does not publish files to make them render.
 Drafts without HTTP(S) links remain text; link drafts and new questionnaire
 invitations use the Flex cards described below. Formula strings are never executed.
+
+### Screenshot Inbox: paste, name, and group
+
+**Recommended without spreadsheet binding:** use the separate owner-only
+[Screenshot Drop web app](screenshot-drop/README.md). Bookmark/pin its own URL
+and paste, rename, choose a group, and save directly to LINE. It reuses the same
+upload interface but does not bind to the clinical Sheet or use LINE tokens,
+triggers or Render; its AI memory uses a separate private Sheet.
+Its deployment is **Only myself**, separate from the public webhook deployment.
+The dedicated uploader also supports explicit, owner-only CGU campus/OpenAI and
+Google Gemini chat, Enter-to-send, and a separate private Sheet for prompts,
+answers and manual HITL revisions. Configure `CGU_API_KEY` and optionally
+`GEMINI_API_KEY` in that project's Script Properties. Uploading never invokes AI.
+The first valid AI send automatically prepares private memory when no memory
+Sheet ID is configured; optional inspection is not a prerequisite. Invalid or
+shared existing memory still blocks provider calls. Google HTTP 402 shows
+Prepay/billing guidance and an explicit campus-model option, never an automatic
+retry or provider switch.
+Both deployments support Ctrl+V images/text, read-only Drive imports from LINE
+and descendants, and confirmed copy-only saves. The standalone owner-only
+deployment additionally supports AI OCR/text rewriting or explicit CGU OpenAI
+pixel editing before upload. Text can be saved as Google
+documents or TXT; Google drawings are imported/exported as PNG, not editable
+drawing objects. Pre-upload images remain in page memory. Explanations are in
+the **說明** tab, history/revisions in **記憶**.
+The unified materials area appends images and text, with independent AI/copy/save
+checkboxes and per-card LINE descendant destinations. There is no fixed six-turn
+limit; optional recent context is bounded to 36000 characters / 100 messages
+with an omission notice. Explicit shared-URL imports support owner-readable
+Drive sources outside LINE and approved public HTML/text hosts; NotebookLM,
+login-only/JavaScript/blocked pages and unknown hosts require authorized manual
+paste. No cookies, redirects, automatic fetching, AI sending or saves.
+Both the canonical PHCEP modal and standalone build include a OneNote-style
+canvas that sizes itself to
+the content and grows in every direction while dragging, with rich text, links,
+checklists, sticky notes, tables, shapes, image crop, layering, multi-select,
+zoom/pinch, vector pen/eraser and undo/redo. Whole-canvas saves create separate
+editable JSON and PNG copies in LINE / Canvas, and a searchable picker reopens
+any canvas JSON inside LINE. Sketches and selections can become PNG materials.
+AI output renders safe Markdown, while memory/copy retain original text.
+An optional [manual Colab notebook](screenshot-drop/Canvas-Colab.ipynb) processes
+uploaded copies and exports reimportable JSON; it does not call an LLM, mount
+Drive, use keys or serve as a persistent backend.
+Memory is brought into a request only when manually reopened. See the
+[AI workflow and secret handling](screenshot-drop/README.md#cgu-ai-interaction-and-secrets)
+for deidentification requirements, model restrictions and conversation limits.
+The spreadsheet dialog does not enable the optional standalone AI backend. It
+does include the same capture, Drive-source, text, canvas, save and LINE-draft
+controls under the canonical Sheet's trusted-clinician authorization.
+
+**Menu prerequisite:** Google Sheets custom menus require a spreadsheet-bound
+Apps Script project. Deploying a standalone webhook project, setting
+`SPREADSHEET_ID`, or updating Render's webhook URL does not attach that project
+to the spreadsheet and does not invoke its `onOpen()`. Open the spreadsheet's
+**Extensions → Apps Script** to identify its bound project before installing
+menu/dialog code. Do not copy the full webhook into a second project or run
+`setupPHCEP` merely to make a menu appear: duplicate event triggers and separate
+Script Properties can change processing behavior. A standalone installation
+requires an explicitly configured spreadsheet-bound UI integration.
+
+Creating a new web-app version does not upload local source changes. The
+deployed project must first include `Screenshots.gs`, `ScreenshotDrafts.gs`,
+`CanvasFormat.gs`, `ScreenshotInbox.html`, and the updated `UI.gs`; the local
+clasp allowlist and deployment runners include all screenshot files. Refreshing
+the desktop spreadsheet invokes
+`onOpen()` only for its bound project. The menu label is **⚡ 臨床指令**, not
+**臨床指引**. No Render URL change is required solely for a bound menu update.
+
+After deploying the current Apps Script source, reload the clinical spreadsheet
+and choose **臨床指令 → 開啟截圖／LINE 草稿工作區**. This is a trusted-clinician
+dialog, not a public upload endpoint; each server call checks clinician access.
+
+1. Use **Win+Shift+S**, then **Ctrl+V** inside the dialog, or choose
+   **選取截圖／照片**. File selection and drag-and-drop also work. PNG/JPEG only,
+   at most 5 MB each, 20 images and 25 MB total per dialog queue.
+2. The first newly pasted image's name is focused and selected automatically.
+   Adjust each filename beside its thumbnail; the correct extension is added.
+3. Optionally use the OneNote-style canvas to move/crop images, add text,
+   sticky notes, checklists, tables, shapes, links and vector ink. Use
+   **另存到 LINE / Canvas** to save editable JSON and a flattened PNG.
+4. Choose separate images directly in **LINE**, or choose an existing nested
+   descendant folder / create a named group. A group keeps separate original
+   images, not a PDF, Slides file, or merged image. Unsaved new-group text must
+   be created or cleared before saving.
+5. Click **確認另存勾選素材**, or **Ctrl+Enter**. Successful uploads show individual
+   file links. Repeated names create separate files, never overwrite existing
+   content. On an error, already-confirmed saves remain linked and unsent items
+   remain queued. An uncertain upload is not automatically retried: check Drive
+   before removing/re-pasting it to avoid duplicate files. A disconnected group
+   creation likewise requires checking the group list after reopening.
+
+The default destination is the reviewed LINE folder
+`1Jk4N829WWcbFOVMDitXOVU5oTLSwch-c`; an approved `SCREENSHOT_FOLDER_ID` can
+override it. This does **not** change
+`IMAGE_FOLDER_ID` or the private inbound patient-media pipeline. Group choices
+include only verified descendants; moved/deleted/out-of-folder targets are refused.
+Uploads do not change sharing permissions, but new files/subfolders can inherit
+access from their destination. Do not put confidential screenshots in public
+folders. The dialog does not store screenshot contents or names in browser
+storage or send them to AI services. Keep the dialog open until saves finish;
+closing it discards the in-memory queue, and Google may not show a close warning.
+The code-only deployment runner and standalone build include the shared
+capture, drafts, canvas and HTML sources.
+
+### Welcome messages: OA Manager is the only sender
+
+The canonical Apps Script webhook acknowledges non-message events (including
+`follow` and `unfollow`) in `PHCEP事件` without replying, pushing, fetching a
+profile, or creating an outbox message. Node.js and the optional Spring Boot
+adapter only forward verified events; neither generates a greeting. The legacy
+`apps-script/Code.gs` and `WEBHOOK.gs.txt` also skip non-message events. No
+hard-coded welcome template or `○○○` greeting was found in these sources.
+
+Manage the greeting in **LINE Official Account Manager → 加入好友的歡迎訊息**,
+not in the webhook. Insert the built-in friend-display-name and account-name
+variables using the editor controls; bracketed labels below describe those
+variables and must not be typed as literal placeholder text:
+
+```text
+[好友的顯示名稱] 您好！
+我是 [帳號名稱] 。
+感謝您加入好友 😃
+
+此官方帳號將定期發放最新資訊給您💌
+敬請期待 🎁✨
+```
+
+Save/enable the intended greeting and remove obsolete greeting bubbles in the
+same OA account. Check the actual configured webhook URL and deployed version
+if recipients still see an old template; local source inspection cannot verify
+OA settings, other connected services, remote project drift or old deployments.
+Do not add a second welcome sender, broadcast the new template, replay follow
+events, or iterate existing friends during deployment/setup/migration. The
+code-only deploy runner does not execute setup or send functions, and its smoke
+test submits an unsigned empty object that the webhook rejects.
+
+Tests cover duplicate/redelivered follows, unblock follows, reloading all project
+source with existing follow records, and empty verification events: no outbound
+network requests or outbox messages are generated. These guarantees cover this
+backend only. LINE may emit `follow` for both adding a friend and unblocking;
+an OA Manager greeting is controlled by LINE, not this event ledger. A strict
+once-per-friend-lifetime rule, including unblock/re-add, must also be confirmed
+in OA Manager; the backend cannot suppress an independently sent OA greeting.
+Do not block/unblock a real patient account just to test deployment.
 
 ### Outbound Flex cards
 
@@ -459,12 +685,90 @@ match, guarded containment (≥2 characters and ≥25% of the longer text), bigr
 Dice similarity and bounded edit distance (≤64 characters). Relevance must reach
 0.45 first; only then may importance (+0.01 × level, max +0.05) and global usage
 全域使用次數 (log-scaled, max +0.03) reorder candidates. Low relevance is never rescued;
-no confident match means no dropdown. Up to `PHCEP_SUGGESTION_LIMIT` (default 5)
+no confident match means no QA choices. Up to `PHCEP_SUGGESTION_LIMIT` (default 5)
 unique replies are offered. Matching is bounded (≤2000 QA rows, ≤500 characters)
 and any matcher failure is ignored so ingestion still completes. Suggestions never
 send: H only fills I. Selecting H increments 行內使用次數 and 全域使用次數.
 Newline-separated alternatives in 訊息 are matched individually; legacy alternate
 question columns also remain usable until the explicit QA migration.
+
+This is local **lexical**, not semantic, matching. Existing curator-only
+embeddings do not provide live query matching: no patient query is sent to
+Gemini or another external AI. A private semantic model requires a separately
+reviewed query/vector service and is deferred. Messages manually sent in LINE OA
+Manager are also not synchronized here: the standard Messaging API webhook
+reports incoming user messages, not Manager's outgoing chat history.
+
+**Drive reply picker (no spreadsheet binding required).** After uploading the
+canonical source, run `initializePHCEPReplyLibrary()` once (not `setupPHCEP()`).
+It adds only the catalogue/history controls, protects them for trusted editors,
+ensures the edit trigger, scans the files and refreshes existing H dropdowns.
+Later use `refreshPHCEPDriveLibrary()` to refresh the catalogue and dropdowns.
+These actions never send messages or provision
+forms. `Drive檔案庫` indexes files inside the approved LINE folder
+`1Jk4N829WWcbFOVMDitXOVU5oTLSwch-c` and all its descendants. It skips trashed
+items and shortcuts, does not scan the rest of Drive, and never changes sharing.
+Existing rows in `LINE對話` keep their data; only H validation is refreshed.
+
+H keeps the QA choices and adds up to five filename/group/keyword lexical matches
+(minimum score 10%), up to three recently selected files, three frequent choices,
+five alphabetical browse choices (deduplicated), and
+`更多 Drive 檔案／更新檔案庫`. Percentages describe lexical similarity, **not**
+clinical suitability/confidence; recency never increases a displayed match score.
+Above the 10% relevance threshold, Drive matches use the same bounded
+importance/frequency bonuses as QA. A file's importance is the highest valid
+importance among QA replies linking to that file; its frequency is the
+catalogue's selection count. No new columns are needed, and these bonuses
+never inflate the displayed lexical percentage or rescue irrelevant matches.
+Recent timestamps and selection counts persist in the protected catalogue across
+sessions and are shared clinic-wide. Matching reads only that cached sheet, not
+Drive or an external AI service, including during webhook ingestion.
+
+Select a file to **append** its current name and clickable URL to I, preserving
+the existing draft. Duplicate file IDs are not appended twice. No send is
+triggered, even with I-edit sending enabled: send separately using the existing
+confirmation checkbox. Links retain their existing Drive access requirements.
+The file's current ancestry/access/trash state is rechecked on selection; moved,
+trashed or inaccessible files fail visibly rather than being sent.
+
+For more files, choose `更多 Drive 檔案／更新檔案庫` in the patient's H cell and
+follow that cell's link to `Drive檔案庫`. Use **Ctrl+F** to search names/group
+paths, then tick I (`加入草稿`) on a file row. L1/L2 show the pinned target
+conversation; it is also pinned to the verified editor, not just a row number.
+If another editor changes the visible target, reselect it from the correct H
+cell before choosing a file. Tick L3 to refresh the catalogue after uploading,
+renaming or moving files (or run `refreshPHCEPDriveLibrary()`). An empty catalogue
+refreshes on first browse. Refresh is explicit thereafter; it preserves usage by
+file ID, removes unavailable index entries, and aborts visibly without replacing
+the old index if scanning exceeds 2000 files, 200 folders or 120 seconds.
+The existing A:H catalogue columns retain their meanings, including editable
+keywords in E and index time in H; I/J add selection/result controls. The existing
+`Drive搜尋 (關鍵字)` column on `LINE對話` is retained: edit it to filter H by a
+filename/group/keyword instead of the patient's question. H's existing refresh
+command also remains available.
+
+**Selection performance.** Catalogue selection resolves the target conversation
+with one bulk A:K read rather than per-row identity reads. File metadata is read
+once and reused when refreshing that row's choices. Refreshing all H dropdowns
+uses bulk message/search reads and one validation write; collected snapshots read
+conversation/history values and rich links in batches. Live Drive access and
+ancestry checks, editor pins, duplicate-identity rejection and draft preservation
+remain mandatory. Mock regression tests bound Google service-call counts for
+10/500 conversations and a 200-row dropdown refresh; they do not establish a
+wall-clock latency guarantee.
+
+**Collect an individual historical reply.** `PHCEP回覆歷史` keeps its original
+A:D and preserves E `問題 (原訊息)`, F `收錄 (勾選)` and G `操作結果`,
+including validation and original-question snapshots for new archived replies.
+Tick F for one or multiple rows to copy each selected sent
+reply plus the matching source question/media to `收錄集合`, as `待審核`.
+This does not collect today's unsent draft or overwrite whole-conversation
+collections. Each Operation ID has its own durable collection key: repeating
+the operation reuses its entry, preserves approval for unchanged content and
+requires fresh review for changed content. Missing/ambiguous source identity,
+unverified editors and busy locks produce a visible failure and reset the
+checkbox. Successful collection leaves it checked; unchecking does not delete
+the collection. Publishing still requires the existing deidentification review.
 
 **Importance** is optional metadata (blank = none, 5 = highest ranking hint). It
 is **not** clinical urgency/triage and never escalates or alerts. Sheet validation
@@ -650,7 +954,8 @@ required; this code does not claim to authenticate a patient or prevent forwardi
 | `PHCEP表單紀錄` | Response ID, correlation nonce, source type (`CDR`/`VITALS`), submission timestamp, mapped LINE ID, structured answers JSON |
 | `PHCEP隔離` | Invalid response ID/form ID/time and safe reason, no duplicated answers |
 | `PHCEP臨床評分` | Protected manual clinician fields keyed by response ID, separate from raw Form response columns |
-| `PHCEP回覆歷史` | Protected operation ID, event key, send-record timestamp and clinician draft history |
+| `PHCEP回覆歷史` | Protected operation ID, event key, send-record timestamp, sent draft, original question, collect checkbox and result |
+| `Drive檔案庫` | Protected LINE-folder catalogue, file name/path/link/keywords, recent selections/counts, index time, add-to-draft checkbox and pinned target controls |
 | `收錄集合` | Collection key, review status, question, reply, source, sent flag, optional importance, Event Key, Message ID, row reference, time, collector, review note, published QA ID |
 | `總覽` | PHCEP-managed index: sheet links, safe counters, last refresh time |
 

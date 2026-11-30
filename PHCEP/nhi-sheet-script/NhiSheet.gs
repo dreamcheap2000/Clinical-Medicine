@@ -65,11 +65,15 @@ const NHI_SOURCE_KEYS_ = [
 ];
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('🏥 NHI 高血脂')
+  const menu = SpreadsheetApp.getUi().createMenu('🏥 NHI 高血脂')
     .addItem('🧱 建立／檢查個案工作表', 'nhiSetupSheet')
     .addItem('📥 匯入 HIS 醫令明細（P8901B 新收案／P8902B 追蹤）', 'nhiOpenImport')
-    .addItem('➕ 為選取列新增追蹤管理列', 'nhiAddFollowUpFromSelection')
-    .addToUi();
+    .addItem('➕ 為選取列新增追蹤管理列', 'nhiAddFollowUpFromSelection');
+  if (typeof hahSetupSheet === 'function' && typeof hahInitializeSelectedRow === 'function') {
+    menu.addItem('🧱 建立／檢查在宅急症工作表', 'hahSetupSheet')
+      .addItem('➕ 初始化選取的在宅急症資料列', 'hahInitializeSelectedRow');
+  }
+  menu.addToUi();
 }
 
 function nhiWithLock_(fn) {

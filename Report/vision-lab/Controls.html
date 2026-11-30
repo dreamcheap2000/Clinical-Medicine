@@ -1,0 +1,21 @@
+<section aria-labelledby="vision-title">
+  <h2 id="vision-title">Synthetic image OCR: pixels to reviewed measurements</h2>
+  <p>This experiment reads text from a locally rendered test image using Tesseract.
+    It does not detect anatomy, plaque, stenosis or flow, and is not a PACS connector.
+    No real-image upload, screenshot capture or external AI service is enabled.</p>
+  <p>Use a TEST case and Carotid duplex below. Confirm synthetic data before running OCR.
+    Only this generated high-contrast image format is supported; uncertain results must be checked manually.</p>
+  <button id="vision-generate" type="button">Generate synthetic image</button>
+  <button id="vision-run" type="button" disabled>Run actual local OCR</button>
+  <p>Source image (fictional text fixture, not a clinical ultrasound):</p>
+  <canvas id="vision-source" width="1100" height="340" aria-label="Synthetic text image for OCR"></canvas>
+  <p>Detected text bounding boxes:</p>
+  <canvas id="vision-overlay" width="1100" height="340" aria-label="OCR bounding box overlay"></canvas>
+  <label>Raw detected text (not trusted)<textarea id="vision-text" readonly rows="5"></textarea></label>
+  <div id="vision-results"></div>
+  <button id="vision-transfer" type="button" disabled>Prepare CSV from image-reviewed measurements</button>
+  <p>This prepares a CSV preview only. Use the reporting import confirmation to replace findings,
+    then generate and review the complete draft. Source changes revoke OCR review.</p>
+  <p id="vision-status" role="status" aria-live="polite"></p>
+  <p><a href="VISION_README.md">OCR setup, validation and limitations</a></p>
+</section>

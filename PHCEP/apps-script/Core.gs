@@ -5,8 +5,9 @@ function phcepJson_(result) {
 
 function phcepAuthenticate_(e) {
   var secret = phcepProperty_('GATEWAY_SIGNING_SECRET');
-  var lineSecret = phcepProperty_('LINE_CHANNEL_SECRET');
-  if (secret.length < 32 || !lineSecret || secret === lineSecret) phcepFail_('CONFIGURATION');
+  var lineSecret = phcepProperty_('LINE_CHANNEL_SECRET', ['CHANNEL_SECRET']);
+  if (!phcepValidSecret_(secret, 32) || !phcepValidSecret_(lineSecret) ||
+      secret === lineSecret) phcepFail_('CONFIGURATION');
   var envelope;
   try {
     envelope = JSON.parse(e.postData.contents);
@@ -138,6 +139,7 @@ function phcepAcceptEvent_(ss, event) {
     SpreadsheetApp.flush();
   }
   if (event.type !== 'message') {
+    // OA Manager owns greetings; follow/unblock/redelivery must never send from this webhook.
     journal.getRange(journalRow, 2, 1, 3).setValues([['COMPLETE', '', new Date()]]);
     SpreadsheetApp.flush();
     return;

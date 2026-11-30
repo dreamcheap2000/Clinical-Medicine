@@ -9,6 +9,11 @@ function phcepProperty_(name, aliases) {
   return '';
 }
 
+function phcepValidSecret_(value, minimumLength) {
+  return typeof value === 'string' && value.length >= (minimumLength || 1) &&
+    !/\s/.test(value) && !/REPLACE/i.test(value);
+}
+
 function phcepSpreadsheet_() {
   var id = phcepProperty_('SPREADSHEET_ID');
   if (!id) phcepFail_('CONFIGURATION');
@@ -55,6 +60,14 @@ function phcepRows_(sheet, columns) {
   return count > 0 ? sheet.getRange(2, 1, count, columns).getValues() : [];
 }
 
+function phcepExactRow_(sheet, column, value) {
+  var count = sheet.getLastRow() - 1;
+  if (count <= 0) return 0;
+  var cell = sheet.getRange(2, column, count, 1)
+    .createTextFinder(String(value)).matchEntireCell(true).findNext();
+  return cell ? cell.getRow() : 0;
+}
+
 function phcepDigest_(value) {
   return Utilities.computeDigest(
     Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8)
@@ -64,10 +77,7 @@ function phcepDigest_(value) {
 function phcepConsumeNonce_(ss, nonce, timestamp) {
   var sheet = phcepSheet_(ss, 'PHCEP請求');
   var digest = phcepDigest_(nonce.toLowerCase());
-  var rows = phcepRows_(sheet, 2);
-  for (var i = 0; i < rows.length; i++) {
-    if (rows[i][0] === digest) phcepFail_('REPLAY');
-  }
+  if (phcepExactRow_(sheet, 1, digest)) phcepFail_('REPLAY');
   sheet.getRange(sheet.getLastRow() + 1, 1, 1, 2)
     .setValues([[digest, new Date(timestamp + 300000)]]);
   SpreadsheetApp.flush();
@@ -155,16 +165,8 @@ function phcepPush_(key, userId, messages) {
       messages.length > 5) return { ok: false, error: 'INVALID_OUTBOUND' };
   var sheet = phcepSheet_(phcepSpreadsheet_(), 'PHCEP寄件匣');
   var storedKey = phcepDigest_(String(key));
-  var rows = phcepRows_(sheet, 8);
-  var row = 0;
-  var record;
-  for (var i = 0; i < rows.length; i++) {
-    if (rows[i][0] === storedKey) {
-      row = i + 2;
-      record = rows[i];
-      break;
-    }
-  }
+  var row = phcepExactRow_(sheet, 1, storedKey);
+  var record = row ? sheet.getRange(row, 1, 1, 8).getValues()[0] : null;
   var json = JSON.stringify(messages);
   if (record) {
     if (record[3] !== userId || record[4] !== json)
