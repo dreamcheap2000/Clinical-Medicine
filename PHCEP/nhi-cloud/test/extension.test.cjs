@@ -86,6 +86,11 @@ test('packaging is reproducible from reviewed userscript; no embedded credential
   assert.deepEqual(manifest.host_permissions, [origin + '/*',
     'https://medvpn.nhi.gov.tw/qmue1000/QMUE1002S01.aspx*']);
   const content = fs.readFileSync(path.join(dest, 'extension', 'content.js'), 'utf8');
+  const upstream = fs.readFileSync(path.join(__dirname, '..', 'vendor',
+    'NHI_High_Risk_Hyperlipidemia.user.js'), 'utf8');
+  const escapeLine = upstream.split(/\r?\n/).find(line => line.includes('expected.replace'));
+  assert.ok(escapeLine && content.includes(escapeLine), 'userscript replacement metacharacters stay literal');
+  assert.doesNotMatch(content, /NHI_ASSISTANT_BODY/);
   assert.ok(!/GM_getValue|GM_setValue|TOKEN_KEY|clinical-medicine\.onrender\.com/.test(content));
   assert.ok(!/Authorization: 'Bearer/.test(content));
   assert.ok(!/Reconfigure your token|@connect|Tampermonkey menu/.test(content));

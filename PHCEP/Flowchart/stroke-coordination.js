@@ -41,15 +41,23 @@
   }
 
   function evtReviewProfile(state) {
-    const hours = Number(state.hours);
+    const hours = state.hours === '' || state.hours === null || state.hours === undefined ?
+      NaN : Number(state.hours);
     const nihss = Number(state.nihss);
     const aspects = Number(state.aspects);
     const premorbidMrs = Number(state.premorbidMrs);
-    const commonMissing = state.occlusion === 'unknown' || !Number.isFinite(hours);
+    const commonMissing = state.occlusion === 'unknown';
     if (state.hemorrhagic) {
       return { level: 'not-applicable', label: '非缺血性 EVT 常規路徑', note: '依出血性中風及神經外科專科流程處理。' };
     }
-    if (!Number.isFinite(hours) || hours < 0 || hours > 24) {
+    if (!Number.isFinite(hours) || hours < 0) {
+      return {
+        level: 'urgent-incomplete',
+        label: '發病時間待確認 / EVT 緊急複核',
+        note: '時間窗不完整不可等同已超過 24 小時；補齊最後正常時間、影像與專科判讀。'
+      };
+    }
+    if (hours > 24) {
       return { level: 'outside-window', label: '不在標準 24 小時初篩窗', note: '仍須由臨床醫師判讀特殊情境與個案證據。' };
     }
     if (state.occlusion === 'no') {

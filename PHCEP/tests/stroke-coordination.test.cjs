@@ -30,6 +30,12 @@ test('EVT screening preserves posterior and uncertain cases for specialist revie
   assert.equal(coordination.evtReviewProfile({ ...base, aspects: 1, hours: 3 }).level, 'specialist');
   assert.equal(coordination.evtReviewProfile({ ...base, premorbidMrs: 3 }).level, 'specialist');
   assert.equal(coordination.evtReviewProfile({ ...base, occlusion: 'unknown' }).level, 'imaging-pending');
+  for (const hours of [undefined, null, '', NaN, 'bad', -1]) {
+    const profile = coordination.evtReviewProfile({ ...base, hours });
+    assert.equal(profile.level, 'urgent-incomplete');
+    assert.notEqual(profile.level, 'outside-window');
+    assert.match(profile.note, /不可等同/);
+  }
   assert.equal(coordination.evtReviewProfile({ ...base, hours: 25 }).level, 'outside-window');
 });
 

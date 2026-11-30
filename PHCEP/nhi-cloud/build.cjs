@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 function replaceOnce(source, before, after) {
   if (source.split(before).length !== 2) throw new Error('Upstream contract changed: ' + before.slice(0, 60));
-  return source.replace(before, after);
+  return source.replace(before, () => after);
 }
 function build(origin) {
   const url = new URL(origin);
