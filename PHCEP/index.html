@@ -21,8 +21,8 @@
       <div class="header-title">
         <span class="header-logo">🏥</span>
         <div>
-          <h1>PHCEP <span class="header-sub">Primary Health Care Electronic Program</span></h1>
-          <p class="header-tagline">以 LINE 官方帳號為主要溝通入口，集中提供衛教、臨床與院方工作工具</p>
+          <h1>PHCEP <span class="header-sub">基層醫療照護平台</span></h1>
+          <p class="header-tagline">衛教資訊與臨床工具</p>
         </div>
       </div>
       <div class="header-meta" id="ig-badge" hidden></div>
@@ -47,6 +47,7 @@
     <a class="tab-btn tab-line-oa" data-line-oa-link href="https://lin.ee/UMzVQIl" target="_blank" rel="noopener noreferrer">💬 LINE 官方帳號</a>
     <button class="tab-btn" data-tab="edu" onclick="switchTab('edu')">📚 衛教文章</button>
     <button class="tab-btn" data-tab="ref" onclick="switchTab('ref')">📖 參考資源</button>
+    <button class="tab-btn" data-tab="guide" onclick="switchTab('guide')">使用說明</button>
     <button class="tab-btn tab-tools-toggle" id="professional-tools-toggle" type="button"
       aria-controls="professional-nav" aria-expanded="false" onclick="toggleProfessionalNav()">專業工具 ▾</button>
   </nav>
@@ -64,9 +65,9 @@
   <div id="tab-portal" class="tab-content active">
     <section class="portal-hero">
       <div class="portal-hero-copy">
-        <p class="portal-kicker">LINE 為主要溝通 · 衛教公開可讀 · 臨床工具另行受控</p>
-        <h2>從 LINE 與 PHCEP，找到需要的照護資訊</h2>
-        <p>一般使用者請先加入 PHCEP LINE 官方帳號；公開網站保留可直接搜尋的衛教文章。截圖、LINE 對話工作台、中風分流與 NHI 工具則放在專業入口，避免干擾一般民眾。</p>
+        <p class="portal-kicker">照護資訊 · 衛教文章 · 專業工具</p>
+        <h2>找到需要的照護資訊</h2>
+        <p>透過 LINE 聯繫我們，或瀏覽衛教文章與臨床資源。</p>
         <p class="portal-hero-emphasis">若有胸痛、突發神經症狀、昏迷或其他緊急狀況，請立即使用 119／院方緊急通路，不要等待 LINE 回覆。</p>
       </div>
       <div class="portal-hero-actions">
@@ -77,7 +78,6 @@
         <button class="portal-cta portal-cta-secondary" type="button" onclick="switchTab('edu')">
           📚 瀏覽衛教文章
         </button>
-        <span class="portal-safety-badge">本頁不收集病歷、影像、帳密或付款資料</span>
       </div>
     </section>
 
@@ -85,16 +85,16 @@
       <article class="portal-entry-card portal-entry-line">
         <span aria-hidden="true">💬</span>
         <div>
-          <h3>LINE OA 是主要溝通入口</h3>
-          <p>適合病人、家屬、照顧者與合作人員接收核准訊息。OA 的對話後端不公開在 GitHub Pages。</p>
-          <a data-line-oa-link href="https://lin.ee/UMzVQIl" target="_blank" rel="noopener noreferrer">加入／開啟 LINE OA ↗</a>
+          <h3>LINE 官方帳號</h3>
+          <p>接收照護資訊與衛教訊息。</p>
+          <a data-line-oa-link href="https://lin.ee/UMzVQIl" target="_blank" rel="noopener noreferrer">開啟 LINE 官方帳號 ↗</a>
         </div>
       </article>
       <article class="portal-entry-card">
         <span aria-hidden="true">📚</span>
         <div>
-          <h3>公開衛教保持明顯</h3>
-          <p>搜尋症狀、診斷、治療與照護文章，可切換簡易版、專業版、English 與 SOAP 結構。</p>
+          <h3>衛教文章</h3>
+          <p>搜尋症狀、診斷、治療與照護文章。</p>
           <button type="button" onclick="switchTab('edu')">前往衛教文章 →</button>
         </div>
       </article>
@@ -102,41 +102,16 @@
         <span aria-hidden="true">🖼️</span>
         <div>
           <h3>截圖筆記與專業工具</h3>
-          <p>醫療人員由受控 Sheet 開啟筆記／截圖畫布，整理後加入 LINE 草稿；仍需人工確認才會送出。</p>
+          <p>開啟中風分流、截圖筆記及其他臨床工具。</p>
           <button type="button" onclick="portalShowProfessional()">開啟專業工具入口 →</button>
         </div>
       </article>
     </section>
 
-    <section class="portal-flow-panel" aria-labelledby="portal-flow-title">
-      <div>
-        <p class="portal-kicker">目前實際串接方式</p>
-        <h3 id="portal-flow-title">LINE OA、Google Sheet、截圖工作區與 PHCEP 的關係</h3>
-      </div>
-      <ol class="portal-flow-steps">
-        <li>
-          <span>1</span>
-          <div><strong>公開使用者</strong><p>在 GitHub Pages 閱讀衛教，透過 LINE OA 開始核准的溝通。</p></div>
-        </li>
-        <li>
-          <span>2</span>
-          <div><strong>Render / Apps Script</strong><p>LINE webhook 經簽章驗證後進入 Render 與 canonical PHCEP Apps Script；網站本身沒有 LINE token。</p></div>
-        </li>
-        <li>
-          <span>3</span>
-          <div><strong>可信任醫療人員</strong><p>在受控 Google Sheet 開啟截圖筆記畫布，將圖片、文字、便利貼、表格與畫線整理成內容。</p></div>
-        </li>
-        <li>
-          <span>4</span>
-          <div><strong>人工確認發送</strong><p>檔案先存入核准 Drive；選定對話後只加入 I 欄草稿。HCP 必須在 Sheet 檢查收件者、權限與內容，才可確認發送。</p></div>
-        </li>
-      </ol>
-    </section>
-
     <details class="portal-professional-panel" id="portal-professional-panel">
       <summary>
-        <span>🩺 專業／院內模組與角色預覽</span>
-        <small>中風分流、EVT、截圖／LINE 工作台、NHI、FHIR 與未來服務</small>
+        <span>🩺 專業工具與服務</span>
+        <small>中風分流、截圖筆記與其他工具</small>
       </summary>
       <div class="portal-professional-content">
         <div class="portal-toolbar">
@@ -153,15 +128,46 @@
           <button type="button" onclick="switchTab('settings')">設定私人入口</button>
         </div>
         <div class="portal-notice">
-          <strong>公開頁不驗證身分、不授予權限。</strong>
-          角色選擇只預覽模組。真正 HCP／病人／家屬／照顧者權限必須由院方 SSO、伺服器 RBAC、病人關係與同意執行。
+          公開頁不驗證身分或授予權限；角色選擇僅供預覽。
         </div>
-        <div id="portal-permissions" class="portal-permissions"></div>
         <div id="portal-modules" class="portal-modules">
           <p class="portal-loading">正在載入 PHCEP 模組…</p>
         </div>
       </div>
     </details>
+  </div>
+
+  <div id="tab-guide" class="tab-content">
+    <div class="section-header"><h2>使用說明</h2></div>
+    <section class="portal-flow-panel">
+      <h3>網站導覽</h3>
+      <ul>
+        <li>選擇「衛教文章」搜尋資訊，並切換文章版本。</li>
+        <li>選擇「參考資源」查看臨床指引。</li>
+        <li>選擇「專業工具」開啟臨床查詢、中風分流及設定。</li>
+        <li>醫療人員可在「設定」連結 Google 帳戶，首次設定工作台連結後，其他裝置登入即可載入；LINE 草稿須在試算表確認後發送。</li>
+      </ul>
+      <p>首頁的角色選擇僅供預覽，不會驗證身分或授予權限。</p>
+    </section>
+    <section class="portal-flow-panel">
+      <h3>鍵盤快捷鍵</h3>
+      <div class="settings-shortcuts">
+        <div class="shortcut-row"><kbd>Alt+0</kbd> 首頁</div>
+        <div class="shortcut-row"><kbd>Alt+1</kbd> 衛教文章</div>
+        <div class="shortcut-row"><kbd>Alt+2</kbd> 藥品給付</div>
+        <div class="shortcut-row"><kbd>Alt+3</kbd> 參考資源</div>
+        <div class="shortcut-row"><kbd>Alt+4</kbd> ICD-10-CM</div>
+        <div class="shortcut-row"><kbd>Alt+5</kbd> 健保支付標準</div>
+        <div class="shortcut-row"><kbd>Alt+6</kbd> 特材給付</div>
+        <div class="shortcut-row"><kbd>Alt+7</kbd> 治療流程</div>
+        <div class="shortcut-row"><kbd>Shift+0</kbd> 治療流程</div>
+        <div class="shortcut-row"><kbd>Shift+-</kbd> 設定</div>
+        <div class="shortcut-row"><kbd>Option/Alt + ↑/↓</kbd> 向上／向下翻頁</div>
+        <div class="shortcut-row"><kbd>Cmd/Ctrl + ↑/↓</kbd> 回到頁頂／前往頁底</div>
+        <div class="shortcut-row"><kbd>Esc</kbd> 清除衛教搜尋並回到篩選列</div>
+        <div class="shortcut-row"><kbd>Enter</kbd> 跳至衛教搜尋結果</div>
+      </div>
+    </section>
   </div>
 
   <!-- CM Tab -->
@@ -471,7 +477,6 @@
     <div class="workflow-content">
       <div class="workflow-page active" data-workflow-page="0">
         <h3 style="margin-bottom:10px;">急性中風分流工具（IVT / EVT / ICH/SAH/SDH）</h3>
-        <p style="margin-bottom:10px;color:var(--muted);font-size:.9rem;">Stage 1（v1.0.0）：本機臨床輔助、TNK 劑量提示、EVT 分層及轉診時間軸；另有獨立、僅限合成資料的 Sheet 測試功能。不得傳送真實個資或影像。</p>
         <iframe
           src="Flowchart/Acute%20stroke%20triage.html"
           title="急性中風分流工具"
@@ -530,6 +535,7 @@
 <button id="edu-back-float" class="edu-back-float hidden" onclick="eduCloseViewer()" title="返回列表">← 返回列表</button>
 
 <script src="portal/portal.js"></script>
+<script src="portal/account.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

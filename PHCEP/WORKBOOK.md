@@ -454,7 +454,7 @@ Clear clinician tokens, extension sessions, and patient cache when revoking
 access or leaving a shared workstation. Clearing a token does not automatically
 remove Render/Google credentials or revoke Google consent.
 
-### 6.11 Public PHCEP portal local launch configuration
+### 6.11 PHCEP portal launch configuration
 
 | Browser setting | Scope | Safety boundary |
 | --- | --- | --- |
@@ -463,7 +463,24 @@ remove Render/Google credentials or revoke Google consent.
 
 The public portal is one entry point for non-PHI navigation. Actual module
 authorization must remain on an internal service. Only the HCP preview shows the
-private launcher-URL settings in the current static build.
+private launcher-URL settings. An optional Google account connection stores
+the two launcher URLs in that account's Drive app-data folder. The first setup
+requires entering and saving the URLs once; a later device must connect the same
+Google account to load them. Existing browser-local entries can be imported with
+「帶入本機入口」 and explicitly saved to the account. Account tokens are held only in page memory, so a
+reload requires reconnecting. Signing out clears the account settings from page
+memory; existing browser-local settings remain separate.
+
+The web OAuth client must authorize the portal origin and its Google Cloud
+project must enable Drive and Sheets APIs. Google consent grants `drive.appdata`
+and `spreadsheets.readonly`; the latter permits read access to spreadsheets even
+though this portal requests only sheet titles and IDs. OAuth consent/testing and
+verification requirements apply. The selected Sheet must contain `LINE對話`;
+its actual tab ID is resolved on account load and save, rather than inferred
+from tab order. An inaccessible or missing tab stops the account operation.
+The Screenshot Drop URL must be checked against the actual owner-only deployment;
+the portal cannot determine whether a deployment is the latest. These links do
+not grant Google access or replace the separate service permissions.
 
 ## 7. Deployment workbooks
 

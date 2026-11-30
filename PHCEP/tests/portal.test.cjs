@@ -61,12 +61,16 @@ test('portal accepts only approved Google launcher URL shapes and strips invalid
     'https://docs.google.com/spreadsheets/d/synthetic-id-123456789/edit?access_token=secret'), false);
   assert.equal(portal.validateLaunchUrl('lineSheet',
     'https://docs.google.com/spreadsheets/d/synthetic-id-123456789/edit?usp=sharing#gid=123'), true);
+  assert.equal(portal.validateLaunchUrl('lineSheet',
+    'https://docs.google.com/spreadsheets/d/synthetic-id-123456789/edit?gid=0#gid=0'), true);
   assert.equal(portal.validateLaunchUrl('screenshotApp',
     'https://script.google.com/macros/s/DEPLOYMENT_ID/exec'), true);
   assert.equal(portal.validateLaunchUrl('screenshotApp',
     'https://script.google.com/macros/s/DEPLOYMENT_ID/dev'), false);
   assert.equal(portal.validateLaunchUrl('screenshotApp',
     ' https://script.google.com/macros/s/DEPLOYMENT_ID/exec '), false);
+  assert.equal(portal.validateLaunchUrl('screenshotApp',
+    'https://script.google.com/macros/s/DEPLOYMENT_ID/exec#token=secret'), false);
   assert.deepEqual(portal.safeLaunches({
     lineSheet: 'https://docs.google.com/spreadsheets/d/synthetic-id-123456789/edit',
     screenshotApp: 'https://evil.example/macros/s/X/exec'
@@ -100,4 +104,12 @@ test('registry forbids unsupported actions and future modules never claim a publ
   assert.match(app, /validateLaunchUrl/);
   assert.match(app, /portalShowProfessional/);
   assert.match(app, /validatePublicUrl/);
+});
+
+test('the public landing page keeps guidance in its own tab', () => {
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const landing = index.slice(index.indexOf('id="tab-portal"'), index.indexOf('id="tab-guide"'));
+  assert.match(index, /data-tab="guide"/);
+  assert.match(index, /id="tab-guide" class="tab-content"/);
+  assert.doesNotMatch(landing, /Render|Apps Script|webhook|portal-flow-panel/);
 });

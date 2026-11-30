@@ -45,8 +45,8 @@ edge-device and payment services one at a time.
   and future modules.
 - A local role preview shows HCP, patient, family and carer views without
   implying authentication.
-- Operator launch URLs for the approved PHCEP Sheet and Screenshot Drop Apps
-  Script may be stored only in the current browser's local storage.
+- Operator launch URLs may be stored locally or, after Google consent, in the
+  signed-in account's private Drive app-data folder for use on other devices.
 - The public LINE add-friend URL is the only public LINE value committed by this
   phase. Webhook URLs, channel tokens, Sheet IDs and local launcher URLs remain
   private.

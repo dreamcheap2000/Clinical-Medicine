@@ -158,23 +158,14 @@
         <h1>急性中風分流工具（IVT / EVT / ICH/SAH/SDH）</h1>
         <p class="desc">整合 NIHSS、2025/2026 台灣 IVT/TNK 共識、延長時間窗、EVT 分層、跨院轉診時間軸及出血性中風處置。建議須由具資格臨床人員確認。</p>
       </div>
-      <div class="inline-list">
-        <span class="badge info">Stage 1 v1.0.0</span>
-        <span class="badge info">protocol: phcep-acute-stroke-stage-1</span>
-        <span class="badge info">mode: standalone-non-phi</span>
-      </div>
     </header>
-
-    <div class="stage-banner" role="note">
-      <div><strong>安全與整合邊界：</strong>預設僅在目前瀏覽器中計算；另有明確啟用、僅限合成資料的獨立測試 Sheet 功能。不連線 HIS／PACS，不寫入正式 PHCEP Sheet，也不透過 Render 或 LINE 傳送急性個案。</div>
-      <div>姓名、身分證號、病歷號、完整報告、影像、電話與其他可識別資訊不得透過 LINE 發送。臨床啟動仍使用院方核准之電話、簡訊／尋呼或醫院通訊系統。</div>
-    </div>
 
     <div class="section-tabs" role="tablist" aria-label="內容分頁">
       <button type="button" id="tab-triage" role="tab" aria-controls="panel-triage" aria-selected="true" class="tab-btn active" data-tab-target="triage">主分流 / 流程圖</button>
       <button type="button" id="tab-ivt" role="tab" aria-controls="panel-ivt" aria-selected="false" class="tab-btn" data-tab-target="ivt">靜脈施打血栓溶解劑檢核表</button>
       <button type="button" id="tab-special" role="tab" aria-controls="panel-special" aria-selected="false" class="tab-btn" data-tab-target="special">施打靜脈血栓溶解劑rTPA不同情境考量</button>
       <button type="button" id="tab-ich" role="tab" aria-controls="panel-ich" aria-selected="false" class="tab-btn" data-tab-target="ich">出血性中風處置</button>
+      <button type="button" id="tab-guide" role="tab" aria-controls="panel-guide" aria-selected="false" class="tab-btn" data-tab-target="guide">使用說明</button>
     </div>
 
     <section class="tab-panel is-active" id="panel-triage" role="tabpanel" aria-labelledby="tab-triage" data-tab-panel="triage">
@@ -863,11 +854,13 @@
         </div>
       </div>
     </section>
-  </div>
-
-  <section class="card" id="strokeSheetPrototype">
+  <section class="card tab-panel" id="panel-guide" role="tabpanel" aria-labelledby="tab-guide" data-tab-panel="guide">
+    <h2>使用說明</h2>
+    <p>依序填寫中風類型、發病時間與臨床評估，查看分流建議；其他分頁提供治療檢核及處置參考。可使用右下角按鈕複製摘要。</p>
+    <p>本工具僅在瀏覽器內計算，未連接醫院系統或傳送急性個案資訊；建議須由臨床人員確認。個人資料與影像不得透過 LINE 傳送；緊急聯絡請使用院方核准的通訊方式。</p>
+    <section id="strokeSheetPrototype">
     <details>
-      <summary>合成資料測試：Google Sheet 一鍵儲存</summary>
+      <summary>進階：試算表測試</summary>
       <p class="alert-warn"><strong>僅供合成資料測試，禁止真實病患資料及影像。</strong>不會通知任何人；急症聯絡須依正式電話流程。Google 授權可能允許此應用程式存取帳號中的所有試算表。</p>
       <div class="field-grid">
         <div class="field"><label for="strokeClientId">Google OAuth 網頁用戶端 ID</label><input id="strokeClientId" autocomplete="off" /></div>
@@ -890,7 +883,9 @@
       <p class="tiny">請先檢視表單。儲存會包含各分頁的輸入、預設選項及勾選狀態；未勾選不代表臨床上沒有。若儲存結果不明，先到試算表確認，再用同一待重試快照重試。</p>
       <p id="strokeSheetMessage" role="status" aria-live="polite"></p>
     </details>
+    </section>
   </section>
+  </div>
   <button id="copyBtn" class="copy-fab">複製所有分頁內容</button>
 
   <script src="./stroke-coordination.js"></script>
@@ -1402,7 +1397,7 @@
         .some((value) => Number.isFinite(value) && value > 0)) return true;
       if (state.nihssScore > 0) return true;
       if ([state.lvo, state.perfusionMismatch, state.dwiFlairMismatch, state.anticoag, state.acuteMI].some(Boolean)) return true;
-      return qa('input[type="checkbox"]').some((input) => input.checked);
+      return qa('[data-tab-panel]:not([data-tab-panel="guide"]) input[type="checkbox"]').some((input) => input.checked);
     }
 
     function setCardState(id, active, contra = false) {

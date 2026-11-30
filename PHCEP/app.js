@@ -145,6 +145,9 @@ function portalShowProfessional() {
 
 const PORTAL_ROLE_KEY = 'phcep_portal_role_preview';
 const PORTAL_LAUNCHES_KEY = 'phcep_portal_launches';
+let portalAccount = null;
+let portalAccountBusy = false;
+let portalAccountGeneration = 0;
 
 function getPortalRole() {
   const value = localStorage.getItem(PORTAL_ROLE_KEY) || 'patient';
@@ -152,12 +155,119 @@ function getPortalRole() {
 }
 
 function getPortalLaunches() {
-  return PHCEP_PORTAL.safeLaunches(storageGet(PORTAL_LAUNCHES_KEY, {}));
+  return portalAccount ? portalAccount.launches :
+    PHCEP_PORTAL.safeLaunches(storageGet(PORTAL_LAUNCHES_KEY, {}));
 }
 
 function savePortalLaunches(value) {
   storageSet(PORTAL_LAUNCHES_KEY, PHCEP_PORTAL.safeLaunches(value));
   renderPortal();
+}
+
+function portalAccountStatus(text) {
+  const status = document.getElementById('portal-settings-status');
+  if (status) status.textContent = text;
+}
+
+function portalAccountConnect() {
+  if (portalAccountBusy) return;
+  const oauth = window.google && window.google.accounts && window.google.accounts.oauth2;
+  if (!oauth) { portalAccountStatus('無法載入 Google 登入，請重新整理後再試。'); return; }
+  portalAccountBusy = true;
+  const generation = ++portalAccountGeneration;
+  portalAccount = null;
+  renderPortal();
+  renderSettingsTab();
+  portalAccountStatus('正在連結 Google 帳戶…');
+  try {
+    oauth.initTokenClient({
+    client_id: PHCEP_ACCOUNT.CLIENT_ID,
+    scope: PHCEP_ACCOUNT.SCOPES.join(' '),
+    callback: async response => {
+      try {
+        if (response.error || !response.access_token ||
+            !oauth.hasGrantedAllScopes(response, ...PHCEP_ACCOUNT.SCOPES) ||
+            !Number.isFinite(Number(response.expires_in)) || Number(response.expires_in) <= 0) {
+          throw new Error('Google 登入未完成或必要權限未授予。');
+        }
+        const token = response.access_token;
+        const record = await PHCEP_ACCOUNT.read(window.fetch.bind(window), token);
+        let launches = {};
+        if (record !== null) {
+          if (!record || record.version !== 1 || typeof record.launches !== 'object' ||
+              !record.launches || Array.isArray(record.launches) ||
+              Object.keys(record.launches).some(key => !['lineSheet', 'screenshotApp'].includes(key) ||
+                !PHCEP_PORTAL.validateLaunchUrl(key, record.launches[key]))) {
+            throw new Error('雲端入口設定格式無效，未載入。');
+          }
+          launches = { ...record.launches };
+          if (launches.lineSheet) launches.lineSheet = await PHCEP_ACCOUNT.resolveLineSheet(
+            window.fetch.bind(window), token, launches.lineSheet);
+        }
+        if (generation !== portalAccountGeneration) return;
+        portalAccount = { token, expiresAt: Date.now() + Number(response.expires_in) * 1000, launches };
+        renderPortal();
+        renderSettingsTab();
+        portalAccountStatus(record ? '已載入 Google 帳戶的入口。' : '此帳戶尚無入口設定，請設定一次後儲存。');
+      } catch (error) {
+        if (generation === portalAccountGeneration) portalAccountStatus('登入或載入失敗：' + error.message);
+      } finally {
+        if (generation === portalAccountGeneration) portalAccountBusy = false;
+      }
+    },
+    error_callback: () => {
+      if (generation !== portalAccountGeneration) return;
+      portalAccountBusy = false;
+      portalAccountStatus('Google 登入未完成，請檢查彈出視窗設定。');
+    }
+    }).requestAccessToken();
+  } catch (error) {
+    portalAccountBusy = false;
+    portalAccountStatus('無法開始 Google 登入：' + error.message);
+  }
+}
+
+function portalAccountDisconnect() {
+  ++portalAccountGeneration;
+  portalAccountBusy = false;
+  portalAccount = null;
+  renderPortal();
+  renderSettingsTab();
+  portalAccountStatus('已登出此頁面的 Google 帳戶。');
+}
+
+function portalImportLocalLaunches() {
+  if (!portalAccount) return;
+  const local = PHCEP_PORTAL.safeLaunches(storageGet(PORTAL_LAUNCHES_KEY, {}));
+  document.getElementById('setting-line-sheet-url').value = local.lineSheet || '';
+  document.getElementById('setting-screenshot-app-url').value = local.screenshotApp || '';
+  portalAccountStatus('已帶入本機入口；請確認後儲存至 Google 帳戶。');
+}
+
+async function portalAccountSave(values) {
+  if (portalAccountBusy) return;
+  const account = portalAccount;
+  if (!account || Date.now() >= account.expiresAt - 60000) {
+    portalAccountStatus('登入已過期，請重新連結 Google 帳戶。'); return;
+  }
+  portalAccountBusy = true;
+  const generation = portalAccountGeneration;
+  try {
+    const launches = PHCEP_PORTAL.safeLaunches(values);
+    if (launches.lineSheet) launches.lineSheet = await PHCEP_ACCOUNT.resolveLineSheet(
+      window.fetch.bind(window), account.token, launches.lineSheet);
+    if (generation !== portalAccountGeneration) return;
+    await PHCEP_ACCOUNT.write(window.fetch.bind(window), account.token, { version: 1, launches });
+    if (generation !== portalAccountGeneration) return;
+    account.launches = launches;
+    renderPortal();
+    renderSettingsTab();
+    portalAccountStatus('已儲存至 Google 帳戶。');
+  } catch (error) {
+    if (generation === portalAccountGeneration) portalAccountStatus('儲存失敗：' + error.message);
+  } finally {
+    if (generation === portalAccountGeneration) portalAccountBusy = false;
+  }
 }
 
 async function initPortal() {
@@ -194,18 +304,13 @@ function portalOnTabShow() {
 
 function renderPortal() {
   const container = document.getElementById('portal-modules');
-  const permissions = document.getElementById('portal-permissions');
   const roleDescription = document.getElementById('portal-role-description');
-  if (!portalRegistry || !container || !permissions) return;
+  if (!portalRegistry || !container) return;
   const role = getPortalRole();
   const preview = PHCEP_PORTAL.permissionPreview(portalRegistry, role);
   const launches = getPortalLaunches();
   const modules = PHCEP_PORTAL.modulesForRole(portalRegistry, role);
-  if (roleDescription) roleDescription.textContent =
-    preview.label + '：' + preview.description + ' 目前僅為介面預覽，不是登入或授權。';
-  permissions.innerHTML = `
-    <strong>${escHtml(preview.label)} 未來權限設計</strong>
-    <ul>${preview.capabilities.map(item => `<li>${escHtml(item)}</li>`).join('')}</ul>`;
+  if (roleDescription) roleDescription.textContent = '目前檢視：' + preview.label;
   container.innerHTML = portalRegistry.categories.map(category => {
     const visible = modules.filter(module => module.category === category.id);
     if (!visible.length) return '';
@@ -247,8 +352,6 @@ function portalModuleCard(module, launches) {
       <span class="portal-stage">${escHtml(stage)}</span>
     </div>
     <h4>${escHtml(module.title)}</h4>
-    <p>${escHtml(module.description)}</p>
-    <div class="portal-data-class">${escHtml(module.dataClass)}</div>
     <div class="portal-actions">${actions}</div>
   </article>`;
 }
@@ -3942,6 +4045,14 @@ function toggleColorMode() {
 function renderSettingsTab() {
   var container = document.getElementById('settings-content');
   if (!container) return;
+  if (getPortalRole() === 'hcp' && !document.getElementById('portal-google-client')) {
+    const script = document.createElement('script');
+    script.id = 'portal-google-client';
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onerror = () => portalAccountStatus('無法載入 Google 登入，請重新整理後再試。');
+    document.head.appendChild(script);
+  }
   var settings = getSettings();
   var portalLaunches = getPortalLaunches();
   var mode = localStorage.getItem('phcep_color_mode') || 'dark';
@@ -4011,14 +4122,20 @@ function renderSettingsTab() {
     </div>
 
     ${getPortalRole() === 'hcp' ? `<div class="settings-group">
-      <div class="settings-group-title">🏠 PHCEP Portal 私人入口</div>
+      <div class="settings-group-title">🏠 私人入口</div>
       <div class="portal-settings-note">
-        只在此瀏覽器保存核准的 HTTPS 網址；不要輸入 token、密碼、API key、病人姓名或支付資料。
+        ${portalAccount ? '已連結 Google 帳戶，可在其他裝置登入後使用。' :
+          '連結 Google 帳戶可同步入口；未連結時僅保存在此瀏覽器。'}
+        請勿輸入密碼、金鑰或病人資料。
+      </div>
+      <div class="portal-settings-actions">
+        <button class="btn-settings-mode" type="button" onclick="portalAccountConnect()">連結 Google 帳戶</button>
+        ${portalAccount ? '<button class="btn-settings-mode" type="button" onclick="portalAccountDisconnect()">登出</button><button class="btn-settings-mode" type="button" onclick="portalImportLocalLaunches()">帶入本機入口</button>' : ''}
       </div>
       <label class="settings-item settings-url-item">
         <div class="settings-item-label">
           <div class="settings-item-name">PHCEP LINE 工作台網址</div>
-          <div class="settings-item-desc">Google Sheets URL，格式 /spreadsheets/d/&lt;id&gt;/edit</div>
+          <div class="settings-item-desc">登入後會自動開啟「LINE對話」分頁</div>
         </div>
         <input type="url" class="portal-url-input" id="setting-line-sheet-url"
           value="${escHtml(portalLaunches.lineSheet || '')}"
@@ -4034,33 +4151,11 @@ function renderSettingsTab() {
           placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
       </label>
       <div class="portal-settings-actions">
-        <button class="btn-settings-mode" type="button" onclick="portalSaveLaunchSettings()">儲存本機入口</button>
-        <button class="btn-settings-mode" type="button" onclick="portalClearLaunchSettings()">清除本機入口</button>
+        <button class="btn-settings-mode" type="button" onclick="portalSaveLaunchSettings()">${portalAccount ? '儲存至 Google 帳戶' : '儲存本機入口'}</button>
+        <button class="btn-settings-mode" type="button" onclick="portalClearLaunchSettings()">${portalAccount ? '清除欄位' : '清除本機入口'}</button>
         <span id="portal-settings-status" role="status"></span>
       </div>
-    </div>` : ''}
-
-    <div class="settings-group">
-      <div class="settings-group-title">⌨️ 快速鍵說明</div>
-      <div class="settings-shortcuts">
-        <div class="shortcut-row"><kbd>Alt+0</kbd> PHCEP 入口</div>
-        <div class="shortcut-row"><kbd>Alt+1</kbd> 衛教資源</div>
-        <div class="shortcut-row"><kbd>Alt+2</kbd> 藥品給付規定</div>
-        <div class="shortcut-row"><kbd>Alt+3</kbd> 參考資料</div>
-        <div class="shortcut-row"><kbd>Alt+4</kbd> ICD-10-CM</div>
-        <div class="shortcut-row"><kbd>Alt+5</kbd> NHI支付標準</div>
-        <div class="shortcut-row"><kbd>Alt+6</kbd> 特材給付</div>
-        <div class="shortcut-row"><kbd>Alt+7</kbd> 治療流程</div>
-        <div class="shortcut-row"><kbd>Shift+0</kbd> 治療流程</div>
-        <div class="shortcut-row"><kbd>Shift+-</kbd> 設定</div>
-        <div class="shortcut-row"><kbd class="key-combo">Option/Alt + ↑</kbd> 向上翻頁</div>
-        <div class="shortcut-row"><kbd class="key-combo">Option/Alt + ↓</kbd> 向下翻頁</div>
-        <div class="shortcut-row"><kbd class="key-combo">Cmd/Ctrl + ↑</kbd> 回到頁頂</div>
-        <div class="shortcut-row"><kbd class="key-combo">Cmd/Ctrl + ↓</kbd> 前往頁底</div>
-        <div class="shortcut-row"><kbd>Esc</kbd> 衛教搜尋欄：清除並回到篩選列</div>
-         <div class="shortcut-row"><kbd>Enter</kbd> 衛教搜尋欄：跳至搜尋結果</div>
-       </div>
-     </div>`;
+    </div>` : ''}`;
   eduBindArticleSizeControls();
 }
 
@@ -4082,6 +4177,10 @@ function portalSaveLaunchSettings() {
     if (status) status.textContent = '網址格式或核准主機不符；沒有儲存。';
     return;
   }
+  if (portalAccount) {
+    portalAccountSave(values);
+    return;
+  }
   savePortalLaunches(values);
   const status = document.getElementById('portal-settings-status');
   if (status) status.textContent = '已只保存在此瀏覽器，不含 token 或密碼。';
@@ -4090,13 +4189,14 @@ function portalSaveLaunchSettings() {
 
 function portalClearLaunchSettings() {
   if (getPortalRole() !== 'hcp') return;
-  savePortalLaunches({});
+  if (!portalAccount) savePortalLaunches({});
   const line = document.getElementById('setting-line-sheet-url');
   const screenshot = document.getElementById('setting-screenshot-app-url');
   if (line) line.value = '';
   if (screenshot) screenshot.value = '';
   const status = document.getElementById('portal-settings-status');
-  if (status) status.textContent = '已清除此瀏覽器的入口網址。';
+  if (status) status.textContent = portalAccount ?
+    '已清除欄位；儲存後才會更新 Google 帳戶。' : '已清除此瀏覽器的入口網址。';
 }
 
 function onSettingShowPcs(checked) {

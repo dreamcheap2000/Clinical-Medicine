@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const client = require('../Flowchart/stroke-sheet-client.js');
 
 function field({ id = '', value = '', type = 'text', checked = false, attrs = {} }) {
@@ -23,6 +25,20 @@ test('snapshot preserves inputs, defaults, and unchecked state without duplicate
   ]);
   assert.throws(() => client.snapshot({ querySelectorAll: () => [field({})] }), /未識別/);
   assert.throws(() => client.snapshot({ querySelectorAll: () => [field({ id: 'a' }), field({ id: 'a' })] }), /重複/);
+});
+
+test('guide and test settings are excluded from clinical snapshots', () => {
+  let selector;
+  client.snapshot({ querySelectorAll: value => {
+    selector = value;
+    return [field({ id: 'age', value: '64' })];
+  } });
+  assert.ok(selector.split(', ').every(part => part.includes(':not([data-tab-panel="guide"])')));
+  const html = fs.readFileSync(path.join(__dirname, '..', 'Flowchart', 'Acute stroke triage.html'), 'utf8');
+  assert.match(html, /data-tab-target="guide"/);
+  assert.ok(html.indexOf('id="panel-guide"') < html.indexOf('id="strokeSheetPrototype"'));
+  assert.match(html, /<summary>進階：試算表測試<\/summary>/);
+  assert.match(html, /id="strokeSynthetic"/);
 });
 
 test('API uses Google executable endpoint and surfaces failed or uncertain responses', async () => {

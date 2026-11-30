@@ -40,7 +40,7 @@
 2. 由有權限的管理者建立或選擇**專用的標準 Google Cloud 專案**，在 Apps Script 專案設定中切換到同一 Cloud 專案，並啟用 Apps Script API。確認帳號、資料所在地、費用／配額和組織政策；不應使用現有正式 PHCEP 或 NHI 專案。
 3. 設定 OAuth consent screen，測試模式加入每位可信任的測試帳號；建立「網頁應用程式」OAuth 用戶端，Authorized JavaScript origins 加入 `https://dreamcheap2000.github.io`。將 Apps Script Overview 所列的專案 scopes 加入 OAuth 同意設定：此版為 `https://www.googleapis.com/auth/spreadsheets` 與 `https://www.googleapis.com/auth/script.container.ui`。**spreadsheets 是廣泛權限，可讓程式存取該帳號的所有試算表，不只測試表**；使用前須自行評估，建議使用不含敏感資料的獨立測試帳號。Google 可能要求重新授權、顯示未驗證或阻擋；不要繞過機構限制。
 4. 在該 Apps Script 專案選「部署 → 新增部署 → API executable」，將存取對象設為適當的測試使用者；每位使用者也需要獲得測試試算表編輯權限。記錄**部署 ID**（不是 script ID）與 OAuth **client ID**。兩者不是 client secret；不可將 OAuth client secret 或 access token 貼進頁面或提交到儲存庫。不得發布為公開匿名 web app。
-5. 打開 GitHub Pages 的中風頁，展開「合成資料測試：Google Sheet 一鍵儲存」，輸入 client ID、部署 ID、測試操作者與分院，勾選合成資料確認。先載入登入元件，再按 Google 登入並同意必要權限；使用者須完成各自 Google 授權。頁面只在記憶體保留 access token，重新整理後須重新登入與填入設定。
+5. 打開 GitHub Pages 的中風頁，在「使用說明」分頁展開「進階：試算表測試」，輸入 client ID、部署 ID、測試操作者與分院，勾選合成資料確認。先載入登入元件，再按 Google 登入並同意必要權限；使用者須完成各自 Google 授權。頁面只在記憶體保留 access token，重新整理後須重新登入與填入設定。
 6. 登入後重新整理個案，選擇既有個案或建立新個案，檢視各分頁的合成輸入，按一次「儲存目前表單快照」。伺服器新增一個事件版本，Sheet 面板歷史顯示欄位識別碼與值。快照含所有分頁可編輯欄位、預設選項及 checkbox 狀態，**unchecked 不等於臨床上沒有、預設值不等於已評估**；不含隱藏計算欄位或影像，也不會重新載入表單。各欄位的時間字串維持頁面輸入格式，事件的資料／紀錄時間以 UTC 保存。
 7. 版本衝突時不會覆寫他人變更：先查看歷史，放棄舊待重試快照，重新整理並重新檢視後再送出。若網路錯誤或逾時，結果不明；先查看試算表歷史，再按同一待重試快照重試。關閉頁面會失去待重試識別碼；重開前先檢查歷史以免重複建立。不要把此工具當成緊急通報。
 

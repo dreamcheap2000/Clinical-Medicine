@@ -45,10 +45,11 @@ test('milestone durations reject invalid chronology', () => {
   assert.equal(coordination.durationMinutes('2026-01-01T11:00', '2026-01-01T10:42'), null);
 });
 
-test('workflow displays protocol, privacy, dose and integration boundaries', () => {
+test('workflow retains dose controls and documents integration boundaries in the guide', () => {
   const html = fs.readFileSync(path.join(__dirname, '../Flowchart/Acute stroke triage.html'), 'utf8');
   assert.match(html, /stroke-coordination\.js/);
-  assert.match(html, /standalone-non-phi/);
+  assert.match(html, /data-tab-panel="guide"/);
+  assert.match(html, /未連接醫院系統/);
   assert.match(html, /tenecteplaseWeight/);
   assert.match(html, /aspects/);
   assert.match(html, /premorbidMrs/);

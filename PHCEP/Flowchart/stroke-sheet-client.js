@@ -11,7 +11,7 @@
   function snapshot(document) {
     const fields = [];
     const keys = new Set();
-    document.querySelectorAll('[data-tab-panel] input, [data-tab-panel] select, [data-tab-panel] textarea').forEach(element => {
+    document.querySelectorAll('[data-tab-panel]:not([data-tab-panel="guide"]) input, [data-tab-panel]:not([data-tab-panel="guide"]) select, [data-tab-panel]:not([data-tab-panel="guide"]) textarea').forEach(element => {
       if (element.type === 'hidden' || element.hasAttribute('data-nihss-hover')) return;
       const key = element.id || element.getAttribute('data-chads') || element.getAttribute('data-hasbled');
       if (!key) throw new Error('表單含未識別的輸入欄位；未儲存。');

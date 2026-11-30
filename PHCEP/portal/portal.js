@@ -98,7 +98,8 @@
     if (key === 'lineSheet') {
       const query = [...url.searchParams.entries()];
       const safeQuery = query.length === 0 ||
-        query.length === 1 && query[0][0] === 'usp' && query[0][1] === 'sharing';
+        query.length === 1 && ((query[0][0] === 'usp' && query[0][1] === 'sharing') ||
+          (query[0][0] === 'gid' && /^\d+$/.test(query[0][1])));
       const safeHash = !url.hash || /^#gid=\d+$/.test(url.hash);
       return url.hostname === 'docs.google.com' && !url.port &&
         /^\/spreadsheets\/d\/[A-Za-z0-9_-]{10,}\/(?:edit|view)$/.test(url.pathname) &&
@@ -107,7 +108,7 @@
     if (key === 'screenshotApp') {
       return url.hostname === 'script.google.com' && !url.port &&
         /^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url.pathname) &&
-        !url.search;
+        !url.search && !url.hash;
     }
     return false;
   }

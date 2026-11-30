@@ -22,7 +22,7 @@ GitHub Pages
   ├─ public LINE add-friend button: https://lin.ee/UMzVQIl
   ├─ public education/reference articles
   └─ collapsed professional tools
-       └─ browser-local links to an approved Sheet or Screenshot Drop deployment
+       └─ local or Google account-backed links to an approved Sheet or Screenshot Drop deployment
 
 LINE OA -> verified Render /webhook -> canonical Apps Script -> private Sheet/Drive
 HCP -> canonical Sheet screenshot notebook -> save to approved Drive
