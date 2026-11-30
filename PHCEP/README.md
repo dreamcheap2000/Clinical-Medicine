@@ -3,8 +3,7 @@
 This directory provides **code provisioning**, not a live deployment. No Google
 Sheet, Form, LINE channel, or cloud service was created/deployed by this PR.
 All IDs/URLs returned by setup come from the authorized operator's actual account.
-The clinical frontend (`app.js`, `index.html`, `style.css`) and reference documents
-are unchanged. The Central/Peripheral **clinical** route is unrelated to backend mode.
+The Central/Peripheral **clinical** route is unrelated to backend mode.
 
 New clinician or operator? Start with the [PHCEP Operations Workbook](WORKBOOK.md).
 It contains a role-based quick start, end-to-end use cases, every secret/property
@@ -15,6 +14,27 @@ For the single-entry module design, staged screenshot/LINE workflow, HCP/patient
 family/carer privileges, and future Edge AI, telemedicine, e-payment and
 community services, see the [PHCEP Portal Roadmap](PORTAL_ROADMAP.md). The public
 portal is a directory/launcher only; it does not authenticate roles or accept PHI.
+
+## Public entry and operator boundary
+
+```text
+GitHub Pages
+  ├─ public LINE add-friend button: https://lin.ee/UMzVQIl
+  ├─ public education/reference articles
+  └─ collapsed professional tools
+       └─ browser-local links to an approved Sheet or Screenshot Drop deployment
+
+LINE OA -> verified Render /webhook -> canonical Apps Script -> private Sheet/Drive
+HCP -> canonical Sheet screenshot notebook -> save to approved Drive
+    -> append links to one I-column draft -> manually review -> explicit send
+```
+
+The public portal contains no webhook, access token, Sheet ID, patient list,
+private screenshot or payment field. Public messages enter only through the
+configured LINE webhook and are handled by the controlled backend. A public
+GitHub Pages visit does not authenticate the user, and choosing a portal role
+does not grant Sheet, LINE, Drive or clinical access. Use the official LINE OA
+button for communication and 119/hospital emergency channels for urgent care.
 
 For the independent multi-clinic NHI/Edge pilot, see
 [`nhi-cloud/`](nhi-cloud/README.md). It is separate from this LINE gateway and
@@ -369,9 +389,10 @@ Sheet ID is configured; optional inspection is not a prerequisite. Invalid or
 shared existing memory still blocks provider calls. Google HTTP 402 shows
 Prepay/billing guidance and an explicit campus-model option, never an automatic
 retry or provider switch.
-The compact editor supports Ctrl+V images/text and read-only Drive imports from
-LINE and descendants, AI OCR/text rewriting or explicit CGU OpenAI pixel editing
-before upload, and confirmed copy-only saves. Text can be saved as Google
+Both deployments support Ctrl+V images/text, read-only Drive imports from LINE
+and descendants, and confirmed copy-only saves. The standalone owner-only
+deployment additionally supports AI OCR/text rewriting or explicit CGU OpenAI
+pixel editing before upload. Text can be saved as Google
 documents or TXT; Google drawings are imported/exported as PNG, not editable
 drawing objects. Pre-upload images remain in page memory. Explanations are in
 the **說明** tab, history/revisions in **記憶**.
@@ -382,7 +403,8 @@ with an omission notice. Explicit shared-URL imports support owner-readable
 Drive sources outside LINE and approved public HTML/text hosts; NotebookLM,
 login-only/JavaScript/blocked pages and unknown hosts require authorized manual
 paste. No cookies, redirects, automatic fetching, AI sending or saves.
-The standalone build also includes a OneNote-style canvas that sizes itself to
+Both the canonical PHCEP modal and standalone build include a OneNote-style
+canvas that sizes itself to
 the content and grows in every direction while dragging, with rich text, links,
 checklists, sticky notes, tables, shapes, image crop, layering, multi-select,
 zoom/pinch, vector pen/eraser and undo/redo. Whole-canvas saves create separate
@@ -395,8 +417,9 @@ Drive, use keys or serve as a persistent backend.
 Memory is brought into a request only when manually reopened. See the
 [AI workflow and secret handling](screenshot-drop/README.md#cgu-ai-interaction-and-secrets)
 for deidentification requirements, model restrictions and conversation limits.
-The spreadsheet dialog does not enable this standalone AI backend.
-The spreadsheet dialog below remains an alternative for bound installations.
+The spreadsheet dialog does not enable the optional standalone AI backend. It
+does include the same capture, Drive-source, text, canvas, save and LINE-draft
+controls under the canonical Sheet's trusted-clinician authorization.
 
 **Menu prerequisite:** Google Sheets custom menus require a spreadsheet-bound
 Apps Script project. Deploying a standalone webhook project, setting
@@ -409,43 +432,48 @@ Script Properties can change processing behavior. A standalone installation
 requires an explicitly configured spreadsheet-bound UI integration.
 
 Creating a new web-app version does not upload local source changes. The
-deployed project must first include `Screenshots.gs`, `ScreenshotInbox.html`,
-and the updated `UI.gs`; the local clasp allowlist and deployment runners
-include both screenshot files. Refreshing the desktop spreadsheet invokes
+deployed project must first include `Screenshots.gs`, `ScreenshotDrafts.gs`,
+`CanvasFormat.gs`, `ScreenshotInbox.html`, and the updated `UI.gs`; the local
+clasp allowlist and deployment runners include all screenshot files. Refreshing
+the desktop spreadsheet invokes
 `onOpen()` only for its bound project. The menu label is **⚡ 臨床指令**, not
 **臨床指引**. No Render URL change is required solely for a bound menu update.
 
 After deploying the current Apps Script source, reload the clinical spreadsheet
-and choose **臨床指令 → 貼上截圖到 LINE 雲端資料夾**. This is a trusted-clinician
+and choose **臨床指令 → 開啟截圖／LINE 草稿工作區**. This is a trusted-clinician
 dialog, not a public upload endpoint; each server call checks clinician access.
 
-1. Use **Win+Shift+S**, then **Ctrl+V** inside the dialog. File selection and
-   drag-and-drop also work. PNG/JPEG only, at most 5 MB each, 20 images and 25 MB
-   total per dialog queue. Multiple pastes are queued in order.
+1. Use **Win+Shift+S**, then **Ctrl+V** inside the dialog, or choose
+   **選取截圖／照片**. File selection and drag-and-drop also work. PNG/JPEG only,
+   at most 5 MB each, 20 images and 25 MB total per dialog queue.
 2. The first newly pasted image's name is focused and selected automatically.
    Adjust each filename beside its thumbnail; the correct extension is added.
-3. Choose separate images directly in **LINE**, or choose an existing immediate
-   subfolder / create a named group. A group keeps separate original images,
-   not a PDF, Slides file, or merged image. Each save batch uses one destination;
-   switch groups between batches. Unsaved new-group text must be created or
-   cleared before saving.
-4. Click **儲存截圖**, or **Ctrl+Enter**. Successful uploads show individual
+3. Optionally use the OneNote-style canvas to move/crop images, add text,
+   sticky notes, checklists, tables, shapes, links and vector ink. Use
+   **另存到 LINE / Canvas** to save editable JSON and a flattened PNG.
+4. Choose separate images directly in **LINE**, or choose an existing nested
+   descendant folder / create a named group. A group keeps separate original
+   images, not a PDF, Slides file, or merged image. Unsaved new-group text must
+   be created or cleared before saving.
+5. Click **確認另存勾選素材**, or **Ctrl+Enter**. Successful uploads show individual
    file links. Repeated names create separate files, never overwrite existing
    content. On an error, already-confirmed saves remain linked and unsent items
    remain queued. An uncertain upload is not automatically retried: check Drive
    before removing/re-pasting it to avoid duplicate files. A disconnected group
    creation likewise requires checking the group list after reopening.
 
-The destination is explicitly pinned in `Screenshots.gs` to the approved LINE
-folder `1Jk4N829WWcbFOVMDitXOVU5oTLSwch-c`. This does **not** change
+The default destination is the reviewed LINE folder
+`1Jk4N829WWcbFOVMDitXOVU5oTLSwch-c`; an approved `SCREENSHOT_FOLDER_ID` can
+override it. This does **not** change
 `IMAGE_FOLDER_ID` or the private inbound patient-media pipeline. Group choices
-are immediate child folders only; moved/deleted/out-of-folder targets are refused.
+include only verified descendants; moved/deleted/out-of-folder targets are refused.
 Uploads do not change sharing permissions, but new files/subfolders can inherit
 access from their destination. Do not put confidential screenshots in public
 folders. The dialog does not store screenshot contents or names in browser
 storage or send them to AI services. Keep the dialog open until saves finish;
 closing it discards the in-memory queue, and Google may not show a close warning.
-Both deployment runners include `Screenshots.gs` and `ScreenshotInbox.html`.
+The code-only deployment runner and standalone build include the shared
+capture, drafts, canvas and HTML sources.
 
 ### Welcome messages: OA Manager is the only sender
 

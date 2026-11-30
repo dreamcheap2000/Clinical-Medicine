@@ -10,6 +10,21 @@
   const LAUNCH_KEYS = new Set(['lineSheet', 'screenshotApp']);
   const STAGES = new Set(['portal-live', 'operator-configured', 'internal-only', 'research-only', 'planned']);
 
+  function validatePublicUrl(value) {
+    if (typeof value !== 'string' || value.length > 2048 || value !== value.trim()) return false;
+    let url;
+    try { url = new URL(value); } catch { return false; }
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+    if (url.hostname === 'lin.ee') {
+      return /^\/[A-Za-z0-9_-]+$/.test(url.pathname) && !url.search && !url.hash;
+    }
+    if (url.hostname === 'line.me') {
+      return /^\/R\/ti\/p\/(?:@[A-Za-z0-9_.-]+|[A-Za-z0-9_-]+)$/.test(url.pathname) &&
+        !url.search && !url.hash;
+    }
+    return false;
+  }
+
   function validateRegistry(registry) {
     if (!registry || typeof registry !== 'object' || !Array.isArray(registry.roles) ||
         !Array.isArray(registry.categories) || !Array.isArray(registry.modules)) {
@@ -33,8 +48,12 @@
           throw new Error(`Invalid launcher for ${module.id}.`);
         }
       }
-      if (module.action && !['tab', 'workflow'].includes(module.action.type)) {
+      if (module.action && !['tab', 'workflow', 'external'].includes(module.action.type)) {
         throw new Error(`Unsupported action for ${module.id}.`);
+      }
+      if (module.action && module.action.type === 'external' &&
+          !validatePublicUrl(module.action.target)) {
+        throw new Error(`Invalid external action for ${module.id}.`);
       }
     }
     if (!registry.securityNotice ||
@@ -107,6 +126,7 @@
     modulesForRole,
     permissionPreview,
     launchAllowed,
+    validatePublicUrl,
     validateLaunchUrl,
     safeLaunches
   });

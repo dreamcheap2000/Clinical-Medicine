@@ -20,6 +20,8 @@ test('portal registry contains all four personas and keeps role preview non-auth
     assert.notEqual(preview.label, '');
   }
   assert.equal(portal.launchAllowed(registry, 'patient', 'education', 'lineSheet'), false);
+  assert.equal(portal.modulesForRole(registry, 'patient')
+    .some(module => module.id === 'line-oa'), true);
   assert.equal(portal.launchAllowed(registry, 'hcp', 'line-workspace', 'lineSheet'), true);
   assert.equal(portal.launchAllowed(registry, 'hcp', 'screenshot-line', 'screenshotApp'), true);
   assert.throws(() => portal.modulesForRole(registry, 'administrator'));
@@ -45,6 +47,10 @@ test('HCP receives operational modules while patient, family and carer do not re
 });
 
 test('portal accepts only approved Google launcher URL shapes and strips invalid local URLs', () => {
+  assert.equal(portal.validatePublicUrl('https://lin.ee/UMzVQIl'), true);
+  assert.equal(portal.validatePublicUrl('https://line.me/R/ti/p/@phcep'), true);
+  assert.equal(portal.validatePublicUrl('https://evil.example/UMzVQIl'), false);
+  assert.equal(portal.validatePublicUrl('https://lin.ee/UMzVQIl?token=secret'), false);
   assert.equal(portal.validateLaunchUrl('lineSheet',
     'https://docs.google.com/spreadsheets/d/synthetic-id-123456789/edit'), true);
   assert.equal(portal.validateLaunchUrl('lineSheet',
@@ -82,10 +88,16 @@ test('registry forbids unsupported actions and future modules never claim a publ
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(index, /id="tab-portal" class="tab-content active"/);
   assert.match(index, /portal\/portal\.js/);
-  assert.match(index, /does not authenticate|role preview|Role preview ≠ authentication/i);
+  assert.match(index, /does not authenticate|role preview|Role preview ≠ authentication|公開頁不驗證/i);
+  assert.match(index, /data-line-oa-link href="https:\/\/lin\.ee\/UMzVQIl"/);
+  assert.match(index, /id="professional-nav"[^>]*hidden/);
+  assert.match(index, /id="portal-professional-panel"/);
+  assert.doesNotMatch(index, /id="portal-professional-panel"[^>]*open/);
   const portalHtml = index.slice(index.indexOf('id="tab-portal"'), index.indexOf('<!-- CM Tab -->'));
   assert.doesNotMatch(portalHtml, /<input\b|<textarea\b/);
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.match(app, /initPortal/);
   assert.match(app, /validateLaunchUrl/);
+  assert.match(app, /portalShowProfessional/);
+  assert.match(app, /validatePublicUrl/);
 });

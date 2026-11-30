@@ -1,6 +1,6 @@
 'use strict';
 
-// Shared by the browser editor (inlined) and Apps Script (deployed as CanvasFormat.gs).
+// Shared canvas contract used by the canonical PHCEP and standalone Screenshot Drop projects.
 const PHCEP_CANVAS_LIMITS = Object.freeze({
   minSide: 100, maxSide: 6000, nodes: 300, images: 40, imageBytes: 5 * 1024 * 1024, totalImageBytes: 25 * 1024 * 1024,
   strokes: 1000, points: 50000, richChars: 20000, blocks: 500, runs: 2000, rows: 30, cols: 12, cellChars: 2000, tableChars: 20000

@@ -21,19 +21,28 @@ community, telemedicine, Edge AI, microwave-radar or payment integration.
 
 The GitHub Page is a single-page application (SPA) built with vanilla HTML / CSS / JavaScript — no build step or framework dependency. All data is embedded as static JSON files served directly by GitHub Pages.
 
-### Tab structure
+### Public-first navigation
 
-| Tab | Description |
-|-----|-------------|
+| Entry | Description |
+|-------|-------------|
+| 🏠 首頁 | Public PHCEP landing page with the LINE OA as the primary communication action |
+| 💬 LINE 官方帳號 | Opens `https://lin.ee/UMzVQIl`; no token or contact data is stored on GitHub Pages |
 | 📚 衛教資源 | Patient education resources (FastSR-powered search) |
+| 📖 參考資料 | Public clinical references |
+| 專業工具 | Collapsed secondary navigation for stroke, NHI, ICD, reimbursement and settings |
 | 💊 藥品給付規定 | NHI drug coverage rules |
-| 📖 參考資料 | Reference documents |
 | ICD-10-CM (診斷) | ICD-10-CM 2023 Chinese diagnosis codes |
 | 💰 NHI支付標準 | NHI payment standard codes (181st ed.) |
 | ICD-10-PCS (處置) | ICD-10-PCS procedure codes |
 | 🔩 特材給付 | Special materials coverage |
 | 🩺 治療流程 | Clinical workflow diagrams ([EVT](PHCEP/workflow/README.md) — acute stroke thrombectomy) |
 | ⚙️ 設定 | Settings & keyboard shortcuts |
+
+The public page does not take patient records, images, credentials or payments.
+The LINE OA, Render webhook and canonical Apps Script/Google Sheet remain
+separate controlled services. The screenshot notebook opens from the canonical
+Sheet, saves only inside the approved Drive tree, and can append file links to a
+LINE reply draft; an HCP must still review and explicitly send that draft.
 
 ### 📚 衛教資源 — FastSR Framework
 

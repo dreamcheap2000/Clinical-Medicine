@@ -84,6 +84,11 @@ function getScreenshotInbox() {
     groups.splice(0, groups.length, ...phcepDraftDestinations_());
   }
   const result = { url: root.getUrl(), groups: groups, maxBytes: PHCEP_SCREENSHOT_MAX_BYTES_ };
+  if (typeof saveScreenshotText === 'function' &&
+      typeof listScreenshotSources === 'function' &&
+      typeof saveScreenshotCanvas === 'function') {
+    result.workspace = { text: true, drive: true, canvas: true };
+  }
   if (typeof phcepScreenshotAIConfig_ === 'function') result.ai = phcepScreenshotAIConfig_();
   if (typeof phcepSpreadsheet_ === 'function' &&
       typeof getPHCEPScreenshotLineTargets === 'function') {

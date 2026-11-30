@@ -161,8 +161,8 @@ function environment() {
   vm.runInContext(fs.readFileSync(path.join(shared, 'Screenshots.gs'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(source, 'ScreenshotAI.gs'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(source, 'ScreenshotMemory.gs'), 'utf8'), context);
-  vm.runInContext(fs.readFileSync(path.join(source, 'CanvasFormat.js'), 'utf8'), context);
-  vm.runInContext(fs.readFileSync(path.join(source, 'ScreenshotDrafts.gs'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(shared, 'CanvasFormat.gs'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(shared, 'ScreenshotDrafts.gs'), 'utf8'), context);
   state.memoryRows.push(JSON.parse(vm.runInContext('JSON.stringify(PHCEP_AI_MEMORY_HEADERS_)', context)));
   state.aiFile = { getId: () => 'image', getName: () => 'Synthetic image', isTrashed: () => false, getSize: () => png.length,
     getMimeType: () => 'image/png', getBlob: () => ({ getBytes: () => [...png] }),
@@ -203,7 +203,10 @@ test('authorized standalone uploader serves the shared page and saves exact byte
   context.doGet();
   assert.equal(state.html.title, 'Screenshot Drop — LINE');
   assert.equal(state.html.viewport, 'width=device-width, initial-scale=1');
-  assert.equal(context.getScreenshotInbox().groups.length, 0);
+  const inbox = context.getScreenshotInbox();
+  assert.equal(inbox.groups.length, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(inbox.workspace)),
+    { text: true, drive: true, canvas: true });
   const result = context.saveScreenshotImage(request);
   assert.equal(result.name, 'Owner screenshot.png');
   assert.equal(state.files.length, 1);
@@ -234,14 +237,11 @@ test('build includes only standalone AI adapter, shared uploader/UI, and owner-o
   build(directory);
   assert.deepEqual(fs.readdirSync(directory).sort(),
     ['.claspignore', 'CanvasFormat.gs', 'Code.gs', 'ScreenshotAI.gs', 'ScreenshotMemory.gs', 'ScreenshotDrafts.gs', 'ScreenshotInbox.html', 'Screenshots.gs', 'appsscript.json'].sort());
-  for (const name of ['Screenshots.gs']) {
+  for (const name of ['Screenshots.gs', 'ScreenshotDrafts.gs', 'CanvasFormat.gs']) {
     assert.equal(fs.readFileSync(path.join(directory, name), 'utf8'), fs.readFileSync(path.join(shared, name), 'utf8'));
   }
-  assert.equal(fs.readFileSync(path.join(directory, 'CanvasFormat.gs'), 'utf8'), fs.readFileSync(path.join(source, 'CanvasFormat.js'), 'utf8'));
   const html = fs.readFileSync(path.join(directory, 'ScreenshotInbox.html'), 'utf8');
-  assert.equal(html, fs.readFileSync(path.join(shared, 'ScreenshotInbox.html'), 'utf8')
-    .replace('/* SCREENSHOT_WORKSPACE_EXTENSION */', () => ['CanvasFormat.js', 'CanvasWorkspace.js']
-      .map(name => fs.readFileSync(path.join(source, name), 'utf8')).join('\n')));
+  assert.equal(html, fs.readFileSync(path.join(shared, 'ScreenshotInbox.html'), 'utf8'));
   new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'appsscript.json'), 'utf8'));
   assert.deepEqual(manifest.webapp, { executeAs: 'USER_ACCESSING', access: 'MYSELF' });

@@ -89,8 +89,12 @@ class ManualDeployTests(unittest.TestCase):
     def test_screenshot_server_and_html_are_uploaded_as_utf8_sources(self):
         files = runner.local_content()
         server = next(file for file in files if file["name"] == "Screenshots")
+        drafts = next(file for file in files if file["name"] == "ScreenshotDrafts")
+        canvas = next(file for file in files if file["name"] == "CanvasFormat")
         html = next(file for file in files if file["name"] == "ScreenshotInbox")
         self.assertEqual("SERVER_JS", server["type"])
+        self.assertEqual((runner.SOURCE / "ScreenshotDrafts.gs").read_text(encoding="utf-8"), drafts["source"])
+        self.assertEqual((runner.SOURCE / "CanvasFormat.gs").read_text(encoding="utf-8"), canvas["source"])
         self.assertEqual("HTML", html["type"])
         self.assertEqual((runner.SOURCE / "Screenshots.gs").read_text(encoding="utf-8"), server["source"])
         self.assertEqual((runner.SOURCE / "ScreenshotInbox.html").read_text(encoding="utf-8"), html["source"])

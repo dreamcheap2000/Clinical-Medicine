@@ -14,7 +14,9 @@ const iterator = values => {
 
 test('normal clasp upload allowlist includes the screenshot server, HTML and menu', () => {
   const allowlist = source('.claspignore').split(/\r?\n/);
-  for (const name of ['Screenshots.gs', 'ScreenshotInbox.html', 'UI.gs']) {
+  for (const name of [
+    'Screenshots.gs', 'ScreenshotDrafts.gs', 'CanvasFormat.gs', 'ScreenshotInbox.html', 'UI.gs'
+  ]) {
     assert.ok(allowlist.includes(`!${name}`), `${name} must be uploaded`);
   }
 });
@@ -384,8 +386,9 @@ async function client(handlers = {}, canvas = false) {
     }
   });
   let script = source('ScreenshotInbox.html').match(/<script>([\s\S]*?)<\/script>/)[1];
-  if (canvas) script = script.replace('/* SCREENSHOT_WORKSPACE_EXTENSION */',
-    () => ['CanvasFormat.js', 'CanvasWorkspace.js'].map(name => fs.readFileSync(path.join(__dirname, '..', 'screenshot-drop', name), 'utf8')).join('\n'));
+  if (!canvas) script = script.replace(
+    /\/\* PHCEP_SCREENSHOT_WORKSPACE_START \*\/[\s\S]*?\/\* PHCEP_SCREENSHOT_WORKSPACE_END \*\//,
+    '');
   vm.runInContext(script, context);
   if (canvas) context.workspace = vm.runInContext('workspace', context);
   const settle = async () => { await new Promise(resolve => setImmediate(resolve)); };
@@ -506,8 +509,7 @@ test('canonical screenshot workspace queues checked saved files to a LINE draft 
     element.getAttribute('aria-label') && /加入 LINE 草稿/.test(element.getAttribute('aria-label')));
   assert.ok(lineChoice);
   assert.equal(lineChoice.disabled, false);
-  lineChoice.checked = true;
-  lineChoice.events.change();
+  h.elements.lineAll.events.click();
   h.elements.lineTarget.value = 'a'.repeat(64);
   h.elements.lineTarget.events.change();
   assert.equal(h.elements.lineQueue.disabled, false);
@@ -520,6 +522,23 @@ test('canonical screenshot workspace queues checked saved files to a LINE draft 
   });
   assert.match(h.elements.lineDraftStatus.textContent, /尚未發送/);
   assert.equal(h.calls.some(call => /sendSelectedDraft|phcepPush/i.test(call.name)), false);
+});
+
+test('canonical screenshot UI exposes the shared notebook canvas and a three-step quick workflow', async () => {
+  const h = await client({
+    getScreenshotInbox: () => ({
+      groups: [], url: 'https://drive.google.com/folder', maxBytes: 5 * 1024 * 1024,
+      workspace: { text: true, drive: true, canvas: true },
+      line: { enabled: true, targets: [{ id: 'a'.repeat(64), label: '最近對話' }] }
+    })
+  }, true);
+  assert.equal(h.elements.canvasPanel.hidden, false);
+  assert.equal(h.elements.quickText.hidden, false);
+  assert.equal(h.elements.quickLine.disabled, false);
+  assert.equal(h.elements.quickFiles.disabled, false);
+  h.elements.quickText.events.click();
+  assert.equal(h.elements.items.children.length, 1);
+  assert.match(h.elements.items.children[0].children[1].children[8].value, /^$/);
 });
 
 test('paste limits match exact count/size/total thresholds and text pastes are not intercepted', async () => {

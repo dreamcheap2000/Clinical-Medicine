@@ -16,7 +16,8 @@ SOURCE = ROOT / "PHCEP" / "apps-script"
 FUNCTION = "phcepManualLayoutMigration"
 SCOPE = "https://www.googleapis.com/auth/"
 FILES = ("Core", "Embeddings", "Forms", "Matcher", "Setup", "Storage", "UI",
-         "Workflow", "ManualMigration", "Screenshots", "ReplyLibrary")
+         "Workflow", "ManualMigration", "Screenshots", "ScreenshotDrafts",
+         "CanvasFormat", "ReplyLibrary")
 SHEETS = ("LINE對話", "QA知識庫", "PHCEP事件", "PHCEP請求", "PHCEP寄件匣",
           "PHCEP邀請", "PHCEP表單紀錄", "PHCEP隔離", "PHCEP回覆歷史", "PHCEP臨床評分",
           "收錄集合", "Drive檔案庫", "總覽")

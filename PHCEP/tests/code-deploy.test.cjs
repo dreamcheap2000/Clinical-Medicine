@@ -101,7 +101,9 @@ function harness(t, options = {}) {
         if (options.corruptSource) fs.appendFileSync(path.join(directory, 'Core.gs'), '\n// drift');
       } else {
         for (const name of fs.readdirSync(source).filter(name => /\.(gs|html|json)$/.test(name) && !name.startsWith('.'))) {
-          if (options.legacyScreenshots && ['Screenshots.gs', 'ScreenshotInbox.html'].includes(name)) continue;
+          if (options.legacyScreenshots && [
+            'Screenshots.gs', 'ScreenshotDrafts.gs', 'CanvasFormat.gs', 'ScreenshotInbox.html'
+          ].includes(name)) continue;
           fs.copyFileSync(path.join(source, name), path.join(directory, name));
         }
         fs.writeFileSync(path.join(directory, 'test.js'), helper + (options.changedHelper ? '\n' : ''));

@@ -22,8 +22,8 @@ function onOpen() {
 function openScreenshotInbox() {
   phcepAuthorizeScreenshot_();
   SpreadsheetApp.getUi().showModalDialog(
-    HtmlService.createHtmlOutputFromFile('ScreenshotInbox').setWidth(900).setHeight(680),
-    '截圖／素材工作區（LINE 草稿仍須確認）'
+    HtmlService.createHtmlOutputFromFile('ScreenshotInbox').setWidth(1100).setHeight(760),
+    'PHCEP 截圖筆記本（LINE 草稿仍須確認）'
   );
 }
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PHCEP — Taiwan Core IG ICD-10 &amp; NHI Viewer</title>
+  <title>PHCEP — LINE 官方帳號、衛教與臨床入口</title>
   <link rel="stylesheet" href="style.css" />
   <script>
     // Apply color mode before first paint to avoid flash
@@ -22,16 +22,16 @@
         <span class="header-logo">🏥</span>
         <div>
           <h1>PHCEP <span class="header-sub">Primary Health Care Electronic Program</span></h1>
-          <p class="header-tagline">Unified clinical, communication, education and future-service portal</p>
+          <p class="header-tagline">以 LINE 官方帳號為主要溝通入口，集中提供衛教、臨床與院方工作工具</p>
         </div>
       </div>
-      <div class="header-meta" id="ig-badge"></div>
+      <div class="header-meta" id="ig-badge" hidden></div>
       <button id="btn-color-mode" class="btn-color-mode" onclick="toggleColorMode()" title="切換深色/淺色模式">🌙</button>
     </div>
   </header>
 
   <!-- Info bar -->
-  <div class="infobar" id="infobar">
+  <div class="infobar" id="infobar" hidden>
     <span id="infobar-counts"></span>
     <a id="ig-link" href="https://twcore.mohw.gov.tw/ig/twcore/" target="_blank" rel="noopener">
       🔗 TW Core IG
@@ -42,50 +42,126 @@
   </div>
 
   <!-- Tab bar -->
-  <nav class="tab-bar">
-    <button class="tab-btn active" data-tab="portal" onclick="switchTab('portal')">🏠 PHCEP 入口</button>
-    <button class="tab-btn" data-tab="edu" onclick="switchTab('edu')">📚 衛教資源</button>
-    <button class="tab-btn" data-tab="drug" onclick="switchTab('drug')">💊 藥品給付規定</button>
-    <button class="tab-btn" data-tab="ref" onclick="switchTab('ref')">📖 參考資料</button>
-    <button class="tab-btn" data-tab="cm" onclick="switchTab('cm')">ICD-10-CM (診斷)</button>
-    <button class="tab-btn" data-tab="nhi" onclick="switchTab('nhi')">💰 NHI支付標準</button>
-    <button class="tab-btn" data-tab="pcs" onclick="switchTab('pcs')">ICD-10-PCS (處置)</button>
+  <nav class="tab-bar tab-bar-public" aria-label="公開入口">
+    <button class="tab-btn active" data-tab="portal" onclick="switchTab('portal')">🏠 首頁</button>
+    <a class="tab-btn tab-line-oa" data-line-oa-link href="https://lin.ee/UMzVQIl" target="_blank" rel="noopener noreferrer">💬 LINE 官方帳號</a>
+    <button class="tab-btn" data-tab="edu" onclick="switchTab('edu')">📚 衛教文章</button>
+    <button class="tab-btn" data-tab="ref" onclick="switchTab('ref')">📖 參考資源</button>
+    <button class="tab-btn tab-tools-toggle" id="professional-tools-toggle" type="button"
+      aria-controls="professional-nav" aria-expanded="false" onclick="toggleProfessionalNav()">專業工具 ▾</button>
+  </nav>
+  <nav class="tab-bar tab-bar-professional" id="professional-nav" aria-label="專業臨床工具" hidden>
+    <button class="tab-btn" data-tab="drug" onclick="switchTab('drug')">💊 藥品給付</button>
+    <button class="tab-btn" data-tab="cm" onclick="switchTab('cm')">ICD-10-CM</button>
+    <button class="tab-btn" data-tab="nhi" onclick="switchTab('nhi')">💰 NHI支付</button>
+    <button class="tab-btn" data-tab="pcs" onclick="switchTab('pcs')">ICD-10-PCS</button>
     <button class="tab-btn" data-tab="specmat" onclick="switchTab('specmat')">🔩 特材給付</button>
-    <button class="tab-btn" data-tab="workflow" onclick="switchTab('workflow')">🩺 治療流程</button>
+    <button class="tab-btn" data-tab="workflow" onclick="switchTab('workflow')">🩺 中風 / EVT</button>
     <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ 設定</button>
   </nav>
 
   <!-- Unified PHCEP Portal -->
   <div id="tab-portal" class="tab-content active">
     <section class="portal-hero">
-      <div>
-        <p class="portal-kicker">One entry · multiple approved modules · no public PHI</p>
-        <h2>PHCEP 單一入口</h2>
-        <p>從同一頁進入臨床工具、衛教、截圖工作區、LINE 草稿、EVT 與院方未來模組。公開入口只顯示導覽資訊；真實資料仍由受控院方系統處理。</p>
+      <div class="portal-hero-copy">
+        <p class="portal-kicker">LINE 為主要溝通 · 衛教公開可讀 · 臨床工具另行受控</p>
+        <h2>從 LINE 與 PHCEP，找到需要的照護資訊</h2>
+        <p>一般使用者請先加入 PHCEP LINE 官方帳號；公開網站保留可直接搜尋的衛教文章。截圖、LINE 對話工作台、中風分流與 NHI 工具則放在專業入口，避免干擾一般民眾。</p>
+        <p class="portal-hero-emphasis">若有胸痛、突發神經症狀、昏迷或其他緊急狀況，請立即使用 119／院方緊急通路，不要等待 LINE 回覆。</p>
       </div>
-      <div class="portal-safety-badge">Role preview ≠ authentication</div>
+      <div class="portal-hero-actions">
+        <a class="portal-cta portal-cta-line" data-line-oa-link href="https://lin.ee/UMzVQIl"
+          target="_blank" rel="noopener noreferrer">
+          💬 加入 PHCEP LINE 官方帳號
+        </a>
+        <button class="portal-cta portal-cta-secondary" type="button" onclick="switchTab('edu')">
+          📚 瀏覽衛教文章
+        </button>
+        <span class="portal-safety-badge">本頁不收集病歷、影像、帳密或付款資料</span>
+      </div>
     </section>
-    <div class="portal-toolbar">
+
+    <section class="portal-entry-grid" aria-label="公開服務">
+      <article class="portal-entry-card portal-entry-line">
+        <span aria-hidden="true">💬</span>
+        <div>
+          <h3>LINE OA 是主要溝通入口</h3>
+          <p>適合病人、家屬、照顧者與合作人員接收核准訊息。OA 的對話後端不公開在 GitHub Pages。</p>
+          <a data-line-oa-link href="https://lin.ee/UMzVQIl" target="_blank" rel="noopener noreferrer">加入／開啟 LINE OA ↗</a>
+        </div>
+      </article>
+      <article class="portal-entry-card">
+        <span aria-hidden="true">📚</span>
+        <div>
+          <h3>公開衛教保持明顯</h3>
+          <p>搜尋症狀、診斷、治療與照護文章，可切換簡易版、專業版、English 與 SOAP 結構。</p>
+          <button type="button" onclick="switchTab('edu')">前往衛教文章 →</button>
+        </div>
+      </article>
+      <article class="portal-entry-card portal-entry-professional">
+        <span aria-hidden="true">🖼️</span>
+        <div>
+          <h3>截圖筆記與專業工具</h3>
+          <p>醫療人員由受控 Sheet 開啟筆記／截圖畫布，整理後加入 LINE 草稿；仍需人工確認才會送出。</p>
+          <button type="button" onclick="portalShowProfessional()">開啟專業工具入口 →</button>
+        </div>
+      </article>
+    </section>
+
+    <section class="portal-flow-panel" aria-labelledby="portal-flow-title">
       <div>
-        <label for="portal-role">檢視角色</label>
-        <select id="portal-role">
-          <option value="hcp">醫療照護人員</option>
-          <option value="patient">病人</option>
-          <option value="family">家屬</option>
-          <option value="carer">照顧者</option>
-        </select>
+        <p class="portal-kicker">目前實際串接方式</p>
+        <h3 id="portal-flow-title">LINE OA、Google Sheet、截圖工作區與 PHCEP 的關係</h3>
       </div>
-      <p id="portal-role-description" class="portal-role-description"></p>
-      <button type="button" onclick="switchTab('settings')">設定私人入口</button>
-    </div>
-    <div class="portal-notice">
-      <strong>公開頁不驗證身分、不授予權限。</strong>
-      角色選擇只預覽可看到的模組。真正 HCP／病人／家屬／照顧者權限必須由未來院方 SSO、伺服器 RBAC、病人同意與個案指派執行。
-    </div>
-    <div id="portal-permissions" class="portal-permissions"></div>
-    <div id="portal-modules" class="portal-modules">
-      <p class="portal-loading">正在載入 PHCEP 模組…</p>
-    </div>
+      <ol class="portal-flow-steps">
+        <li>
+          <span>1</span>
+          <div><strong>公開使用者</strong><p>在 GitHub Pages 閱讀衛教，透過 LINE OA 開始核准的溝通。</p></div>
+        </li>
+        <li>
+          <span>2</span>
+          <div><strong>Render / Apps Script</strong><p>LINE webhook 經簽章驗證後進入 Render 與 canonical PHCEP Apps Script；網站本身沒有 LINE token。</p></div>
+        </li>
+        <li>
+          <span>3</span>
+          <div><strong>可信任醫療人員</strong><p>在受控 Google Sheet 開啟截圖筆記畫布，將圖片、文字、便利貼、表格與畫線整理成內容。</p></div>
+        </li>
+        <li>
+          <span>4</span>
+          <div><strong>人工確認發送</strong><p>檔案先存入核准 Drive；選定對話後只加入 I 欄草稿。HCP 必須在 Sheet 檢查收件者、權限與內容，才可確認發送。</p></div>
+        </li>
+      </ol>
+    </section>
+
+    <details class="portal-professional-panel" id="portal-professional-panel">
+      <summary>
+        <span>🩺 專業／院內模組與角色預覽</span>
+        <small>中風分流、EVT、截圖／LINE 工作台、NHI、FHIR 與未來服務</small>
+      </summary>
+      <div class="portal-professional-content">
+        <div class="portal-toolbar">
+          <div>
+            <label for="portal-role">檢視角色</label>
+            <select id="portal-role">
+              <option value="hcp">醫療照護人員</option>
+              <option value="patient">病人</option>
+              <option value="family">家屬</option>
+              <option value="carer">照顧者</option>
+            </select>
+          </div>
+          <p id="portal-role-description" class="portal-role-description"></p>
+          <button type="button" onclick="switchTab('settings')">設定私人入口</button>
+        </div>
+        <div class="portal-notice">
+          <strong>公開頁不驗證身分、不授予權限。</strong>
+          角色選擇只預覽模組。真正 HCP／病人／家屬／照顧者權限必須由院方 SSO、伺服器 RBAC、病人關係與同意執行。
+        </div>
+        <div id="portal-permissions" class="portal-permissions"></div>
+        <div id="portal-modules" class="portal-modules">
+          <p class="portal-loading">正在載入 PHCEP 模組…</p>
+        </div>
+      </div>
+    </details>
   </div>
 
   <!-- CM Tab -->

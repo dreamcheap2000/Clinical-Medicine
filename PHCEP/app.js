@@ -97,6 +97,9 @@ function renderInfoBar() {
 function switchTab(name) {
   // PCS tab is only accessible if enabled in settings
   if (name === 'pcs' && !getSettings().showPcs) return;
+  if (['drug', 'cm', 'nhi', 'pcs', 'specmat', 'workflow', 'settings'].includes(name)) {
+    showProfessionalNav(true);
+  }
   document.querySelectorAll('.tab-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab-content').forEach(c =>
@@ -109,12 +112,43 @@ function switchTab(name) {
   if (name === 'settings') renderSettingsTab();
 }
 
+function showProfessionalNav(open) {
+  const panel = document.getElementById('professional-nav');
+  const toggle = document.getElementById('professional-tools-toggle');
+  const info = document.getElementById('infobar');
+  const meta = document.getElementById('ig-badge');
+  if (panel) panel.hidden = !open;
+  if (info) info.hidden = !open;
+  if (meta) meta.hidden = !open;
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.classList.toggle('active', open);
+    toggle.textContent = open ? '專業工具 ▲' : '專業工具 ▾';
+  }
+}
+
+function toggleProfessionalNav() {
+  const panel = document.getElementById('professional-nav');
+  showProfessionalNav(!!panel && panel.hidden);
+}
+
+function portalShowProfessional() {
+  localStorage.setItem(PORTAL_ROLE_KEY, 'hcp');
+  const select = document.getElementById('portal-role');
+  if (select) select.value = 'hcp';
+  const panel = document.getElementById('portal-professional-panel');
+  if (panel) panel.open = true;
+  showProfessionalNav(true);
+  renderPortal();
+  if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 const PORTAL_ROLE_KEY = 'phcep_portal_role_preview';
 const PORTAL_LAUNCHES_KEY = 'phcep_portal_launches';
 
 function getPortalRole() {
-  const value = localStorage.getItem(PORTAL_ROLE_KEY) || 'hcp';
-  return ['hcp', 'patient', 'family', 'carer'].includes(value) ? value : 'hcp';
+  const value = localStorage.getItem(PORTAL_ROLE_KEY) || 'patient';
+  return ['hcp', 'patient', 'family', 'carer'].includes(value) ? value : 'patient';
 }
 
 function getPortalLaunches() {
@@ -136,6 +170,13 @@ async function initPortal() {
       select.addEventListener('change', function() {
         localStorage.setItem(PORTAL_ROLE_KEY, select.value);
         renderPortal();
+      });
+    }
+    const lineModule = portalRegistry.modules.find(module =>
+      module.id === 'line-oa' && module.action && module.action.type === 'external');
+    if (lineModule && PHCEP_PORTAL.validatePublicUrl(lineModule.action.target)) {
+      document.querySelectorAll('[data-line-oa-link]').forEach(link => {
+        link.href = lineModule.action.target;
       });
     }
     renderPortal();
@@ -180,7 +221,9 @@ function portalModuleCard(module, launches) {
   const stage = portalRegistry.stageLabels[module.stage] || module.stage;
   let actions = '';
   if (module.action) {
-    const label = module.stage === 'portal-live' ? '開啟工具' : '開啟';
+    const label = module.action.label ||
+      (module.action.type === 'external' ? '開啟連結' :
+        module.stage === 'portal-live' ? '開啟工具' : '開啟');
     actions += `<button type="button" class="portal-primary"
       onclick="portalOpenModule('${escHtml(module.id)}')">${label}</button>`;
   }
@@ -216,6 +259,11 @@ function portalOpenModule(id) {
   if (!module || !module.allowedRoles.includes(getPortalRole())) return;
   const action = module.action;
   if (!action) return;
+  if (action.type === 'external') {
+    if (!PHCEP_PORTAL.validatePublicUrl(action.target)) return;
+    window.open(action.target, '_blank', 'noopener,noreferrer');
+    return;
+  }
   if (action.type === 'workflow') {
     switchTab('workflow');
     workflowSetPage(Number(action.target) || 0);

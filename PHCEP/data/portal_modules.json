@@ -54,6 +54,7 @@
     }
   ],
   "categories": [
+    { "id": "public", "label": "大家可直接使用" },
     { "id": "today", "label": "現在可用" },
     { "id": "communication", "label": "溝通與協作" },
     { "id": "clinical", "label": "臨床工具" },
@@ -62,11 +63,26 @@
   ],
   "modules": [
     {
+      "id": "line-oa",
+      "category": "public",
+      "icon": "💬",
+      "title": "PHCEP LINE 官方帳號",
+      "description": "公開溝通主入口。加入後可接收核准公告、衛教與照護資訊；緊急狀況請先使用院方緊急通路。",
+      "stage": "portal-live",
+      "allowedRoles": ["hcp", "patient", "family", "carer"],
+      "action": {
+        "type": "external",
+        "target": "https://lin.ee/UMzVQIl",
+        "label": "加入／開啟 LINE OA"
+      },
+      "dataClass": "public-communication"
+    },
+    {
       "id": "education",
-      "category": "today",
+      "category": "public",
       "icon": "📚",
       "title": "衛教與參考資源",
-      "description": "公開衛教、藥品、支付、特材及 TW Core 參考。",
+      "description": "公開搜尋衛教文章，並切換簡易版、專業版、English 與 SOAP 結構。",
       "stage": "portal-live",
       "allowedRoles": ["hcp", "patient", "family", "carer"],
       "action": { "type": "tab", "target": "edu" },
@@ -77,7 +93,7 @@
       "category": "communication",
       "icon": "🖼️",
       "title": "截圖 → LINE 草稿",
-      "description": "在核准的 PHCEP Sheet 工作區另存截圖，選擇對話後加入 I 欄草稿；不會自動發送。",
+      "description": "在核准的 PHCEP Sheet 使用筆記畫布整理圖片、文字、便利貼、表格與筆跡；另存後只加入 I 欄草稿，不會自動發送。",
       "stage": "operator-configured",
       "allowedRoles": ["hcp"],
       "launches": [

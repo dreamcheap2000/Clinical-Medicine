@@ -58,6 +58,18 @@ the corresponding checkbox below.
 | Developer | Changes tested code and documentation | Must not bypass setup guards, schema checks, human review, or production gates |
 | Auditor | Reviews access, logs, retention, approvals, and recovery evidence | Must not request raw secret values for an audit |
 
+### Public visitor quick start: GitHub Pages and LINE OA
+
+1. Open <https://dreamcheap2000.github.io/Clinical-Medicine/>.
+2. Use **LINE 官方帳號** or the large green button to open
+   <https://lin.ee/UMzVQIl>.
+3. Use **衛教文章** to search public education; no sign-in is required for the
+   static articles and no patient data is collected there.
+4. Use the collapsed **專業工具** navigation only when operating a clinical,
+   coding, reimbursement or approved workflow.
+5. Do not place symptoms, patient identity, images, passwords or urgent
+   instructions on GitHub Pages. Use 119/hospital emergency routes for urgency.
+
 ### Clinician quick start: LINE OA
 
 1. Open the approved PHCEP spreadsheet and the `LINE對話` sheet.
@@ -73,6 +85,23 @@ the corresponding checkbox below.
    Collection is not automatic sending and does not create a clinical score.
 7. If sending returns an error, preserve the row and inspect the safe status code;
    do not manually duplicate a message.
+
+### Clinician quick start: screenshot notebook and LINE draft
+
+1. Open the canonical PHCEP spreadsheet and choose
+   **⚡ 臨床指令 → 🖼️ 開啟截圖／LINE 草稿工作區**.
+2. Paste, drag or choose approved images. The shared notebook canvas supports
+   text, sticky notes, checklists, tables, shapes, crop, ink, move, resize,
+   layers, undo/redo and zoom.
+3. Verify image content and names, then save only selected materials into an
+   approved LINE Drive descendant. A whole-canvas save creates JSON and PNG in
+   `LINE / Canvas`; it never overwrites an older canvas.
+4. Select 1–5 saved files, choose the exact recent LINE target and click
+   **加入 I 欄草稿**. This does not call the LINE send endpoint.
+5. Return to `LINE對話`; review recipient, draft, file access and clinical
+   content, then use the existing explicit confirmation/outbox workflow.
+6. The separate Screenshot Drop app uses the same notebook but is Drive-only:
+   it receives no LINE recipient list, write access or token.
 
 ### Clinician quick start: Google Forms
 
@@ -101,6 +130,8 @@ the corresponding checkbox below.
 
 ```mermaid
 flowchart LR
+  WEB["GitHub Pages public entry"] --> OA["LINE OA add-friend link"]
+  WEB --> EDU["Public education"]
   LINE["LINE OA"] -->|"signed webhook"| GW["Render gateway /webhook"]
   GW -->|"APPS_SCRIPT mode"| GAS["Canonical PHCEP Apps Script"]
   GW -->|"optional SPRING_BOOT mode"| SB["Spring Boot internal adapter"]
@@ -510,10 +541,24 @@ private launcher-URL settings in the current static build.
 - [ ] Dispatch **PHCEP code-only deployment** and type `DEPLOY`.
 - [ ] Let the workflow run local tests before any Google access.
 - [ ] Review the backup/version/upload verification and sanitized summary.
+- [ ] Confirm `Screenshots.gs`, `ScreenshotDrafts.gs`, `CanvasFormat.gs`,
+  `ScreenshotInbox.html` and `UI.gs` were included when the screenshot changed.
 - [ ] Confirm no schema/setup migration was run by this workflow.
 - [ ] Run the post-deployment monitor and synthetic functional test.
 - [ ] If uncertain, keep traffic paused and use the documented rollback process;
   do not repeatedly deploy unreviewed versions.
+
+### 7.4.1 GitHub Pages public release
+
+- [ ] Merge the reviewed portal source into `main`; the Pages workflow deploys
+  only the `main` branch.
+- [ ] Confirm the Pages workflow artifact uploads `PHCEP/`.
+- [ ] Open the live site and verify the LINE button targets exactly
+  `https://lin.ee/UMzVQIl`.
+- [ ] Verify public education remains available and stroke/NHI/settings begin
+  under collapsed **專業工具** navigation.
+- [ ] Verify the public page shows no form, patient input, private URL, token or
+  screenshot.
 
 ### 7.5 PHCEP manual layout release
 

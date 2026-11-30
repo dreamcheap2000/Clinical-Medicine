@@ -293,7 +293,7 @@ function phcepCanvasParse_(text) {
   if (typeof text !== 'string' || text.length > 36 * 1024 * 1024) throw new Error('畫布檔過大或無效。');
   let value;
   try { value = JSON.parse(text); } catch (error) { throw new Error('畫布 JSON 無法解析，現有內容未變更。'); }
-  // phcepCanvasCheck (CanvasFormat.gs) persists only the portable v2 contract and upgrades v1.
+  // phcepCanvasCheck persists only the portable v2 contract and upgrades v1.
   const canvas = phcepCanvasCheck(value);
   canvas.nodes.forEach(function(n) { if (n.kind === 'image') phcepScreenshotBytes_(n); });
   return canvas;

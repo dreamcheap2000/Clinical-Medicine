@@ -37,12 +37,19 @@ edge-device and payment services one at a time.
 ### Delivered
 
 - One PHCEP portal tab becomes the default entry.
+- The public first action is the approved LINE OA link; education remains in
+  the primary navigation.
+- Stroke/EVT, reimbursement, coding and technical settings sit behind a
+  collapsed professional-tools navigation.
 - A module registry identifies clinical, communication, integration, education
   and future modules.
 - A local role preview shows HCP, patient, family and carer views without
   implying authentication.
 - Operator launch URLs for the approved PHCEP Sheet and Screenshot Drop Apps
   Script may be stored only in the current browser's local storage.
+- The public LINE add-friend URL is the only public LINE value committed by this
+  phase. Webhook URLs, channel tokens, Sheet IDs and local launcher URLs remain
+  private.
 - The public portal never stores tokens, passwords, API keys, patient data or
   payment information.
 
@@ -62,7 +69,8 @@ The current production path remains:
 
 ```text
 clinician in PHCEP Apps Script
-  -> paste/import screenshot in ScreenshotInbox
+  -> paste/import screenshot in ScreenshotInbox or its OneNote-style canvas
+  -> move, crop, draw, annotate, add text/checklists/tables/shapes
   -> save file only in the approved private LINE Drive tree
   -> select one stable PHCEP LINE conversation
   -> queue file name + Drive link into I-column reply draft
@@ -77,6 +85,10 @@ clinician in PHCEP Apps Script
 - The canonical PHCEP Sheet project exposes recent stable conversation targets
   to the authenticated trusted-clinician modal.
 - Target labels avoid raw LINE IDs and full patient messages.
+- The canonical Sheet modal and standalone Screenshot Drop use the same shared
+  canvas code and v2 editable canvas format.
+- Quick actions support file selection, Ctrl+V capture, text/notes, canvas
+  navigation, batch save and selecting saved files for the LINE draft.
 - Up to five saved files can be queued at once.
 - Duplicate file links are not added again.
 - Queueing never calls the LINE push endpoint.
@@ -87,13 +99,14 @@ clinician in PHCEP Apps Script
 ### Required operator steps
 
 1. Open the **canonical PHCEP spreadsheet**, not an unrelated Sheet.
-2. Use the managed **貼上截圖到 LINE** menu.
-3. Save the reviewed screenshot/text files.
-4. Select **加入 LINE 草稿** on the exact saved files.
-5. Select the exact target conversation and queue.
-6. Return to `LINE對話`, review the I-column draft, recipient and link access.
-7. Use the existing explicit confirmation checkbox or menu send.
-8. Inspect `PHCEP寄件匣`/operation status; do not blindly retry an uncertain send.
+2. Use the managed **開啟截圖／LINE 草稿工作區** menu.
+3. Paste/capture and arrange the reviewed material in the canvas if needed.
+4. Save the reviewed screenshots/text/canvas files.
+5. Select **加入 LINE 草稿** on the exact saved files.
+6. Select the exact target conversation and queue.
+7. Return to `LINE對話`, review the I-column draft, recipient and link access.
+8. Use the existing explicit confirmation checkbox or menu send.
+9. Inspect `PHCEP寄件匣`/operation status; do not blindly retry an uncertain send.
 
 ### Future Spring Boot handoff
 
@@ -352,6 +365,7 @@ not approve the underlying service.
 
 ```powershell
 node --test PHCEP\tests\portal.test.cjs PHCEP\tests\screenshots.test.cjs PHCEP\tests\forms.test.cjs
+node --test PHCEP\tests\screenshot-drop.test.cjs PHCEP\tests\code-deploy.test.cjs
 ```
 
 The future internal portal and community must add server-side authorization,

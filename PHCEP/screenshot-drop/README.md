@@ -12,10 +12,17 @@ From the repository root:
 node .\PHCEP\screenshot-drop\build.cjs
 ```
 
-The generated `.build` directory contains exactly the seven application files and
-a clasp allowlist. It reuses `../apps-script/Screenshots.gs` and
-`../apps-script/ScreenshotInbox.html`; edit those sources, not generated copies.
-The standalone authentication/locking adapter replaces the spreadsheet adapter.
+The generated `.build` directory contains exactly eight application files and
+a clasp allowlist. Shared screenshot, canvas-format and draft-service sources
+live under `../apps-script/`; the standalone authentication/locking adapter
+replaces only the spreadsheet adapter. Edit source files, not generated copies.
+
+After changing `CanvasWorkspace.js` or `../apps-script/CanvasFormat.gs`, synchronize
+the embedded canonical browser canvas before building:
+
+```powershell
+node .\PHCEP\screenshot-drop\build.cjs --sync
+```
 
 ## First deployment (new project, not the LINE webhook)
 
@@ -23,14 +30,14 @@ The standalone authentication/locking adapter replaces the spreadsheet adapter.
    **Screenshot Drop — LINE**. Do not use the existing LINE webhook project.
    If a dedicated Screenshot Drop project has already been created, reuse it.
 2. Copy the generated `Code.gs`, `ScreenshotAI.gs`, `ScreenshotMemory.gs`, `ScreenshotDrafts.gs`,
-   `Screenshots.gs`, `ScreenshotInbox.html`, and
+   `CanvasFormat.gs`, `Screenshots.gs`, `ScreenshotInbox.html`, and
    `appsscript.json` into it. Enable manifest visibility in Project Settings to
    edit `appsscript.json`.
    Replace the default script (often named `程式碼.gs`) with `Code.gs`; do not
    append to its sample function. Create `Screenshots` as a script file and
    `ScreenshotInbox` as an HTML file (the editor adds the extensions). Replace
    any partially uploaded contents, rather than adding duplicate files. Before
-   deploying, confirm these are the only seven files and save successfully with
+   deploying, confirm these are the only eight files and save successfully with
    no syntax errors.
 3. In **Project Settings → Script Properties**, add `SCREENSHOT_OWNER_EMAIL` with
    your Google sign-in email. This is the only required property for uploading. Do not copy
@@ -71,9 +78,10 @@ depends on browser policy. A normal bookmark works regardless.
 
 The dedicated owner-only app remains a Drive-only workspace. To use the reviewed
 Screenshot → LINE path, open the **canonical PHCEP spreadsheet** and choose
-`貼上截圖到 LINE` from its managed menu. The same ScreenshotInbox UI detects that
-it is running inside the canonical project and enables the
-`加入 PHCEP LINE 對話草稿` panel.
+`⚡ 臨床指令 → 🖼️ 開啟截圖／LINE 草稿工作區`. The shared ScreenshotInbox
+detects the canonical Sheet and enables the `加入 PHCEP LINE 對話草稿` panel.
+The editor is the same notebook canvas in both deployments; the canonical Sheet
+adds trusted conversation targets, while the standalone app remains Drive-only.
 
 After saving:
 
@@ -146,7 +154,8 @@ website imports are capped at 12000 characters with a visible truncation notice.
 
 ## Editable canvas and sketches
 
-The dedicated standalone build adds a OneNote-style **content-sized canvas**
+The canonical PHCEP dialog and standalone build share a OneNote-style
+**content-sized canvas**
 (format v2). The board starts at the visible area, grows automatically when an
 object is dragged past any edge — left/top space is prepended and the view
 scrolls to compensate — up to 6000 × 6000 px, and shrinks back around the
@@ -198,9 +207,9 @@ subfolder) by name, with a folder filter, 20 results per page and an
 structure, links, fonts and image decoding are checked before replacing current
 work; replacement requires confirmation when work is present. Version-1 files
 (2400 × 1800) open and are upgraded to v2 on the next save. Neither reopening
-nor saving overwrites the original. The spreadsheet-bound dialog retains its
-list-based interface; canvas code is inlined only into the isolated standalone
-build.
+nor saving overwrites the original. Both the spreadsheet-bound dialog and
+standalone app use the same embedded browser canvas. The canonical Sheet adds
+the draft queue; Screenshot Drop keeps Drive-only boundaries.
 
 AI answers render a safe Markdown subset: headings, bold/emphasis, lists, code
 blocks, tables, blockquotes, rules and HTTP(S) links. Raw HTML is displayed as

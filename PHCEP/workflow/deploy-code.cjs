@@ -10,7 +10,8 @@ const HELPER_SHA256 = 'eb69f5b41208f77302229e53f1598e7b54088eacfd3a343c0fd54df78
 const SOURCES = [
   'Core.gs', 'Storage.gs', 'Embeddings.gs', 'Setup.gs', 'Forms.gs',
   'UI.gs', 'Matcher.gs', 'ReplyLibrary.gs', 'Workflow.gs', 'ManualMigration.gs',
-  'Screenshots.gs', 'ScreenshotInbox.html', 'appsscript.json',
+  'Screenshots.gs', 'ScreenshotDrafts.gs', 'CanvasFormat.gs',
+  'ScreenshotInbox.html', 'appsscript.json',
 ];
 
 function requireCondition(condition, code) {
