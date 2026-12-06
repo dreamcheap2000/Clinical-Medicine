@@ -7,9 +7,11 @@ const { isDeepStrictEqual } = require('node:util');
 
 const SCRIPT_ID = '1CpdImaCVfjNxJvBnD4xrxf5j2zAKI0mzQS-ZXeQ0H2w3aNMBaDLgCeVD';
 const HELPER_SHA256 = 'eb69f5b41208f77302229e53f1598e7b54088eacfd3a343c0fd54df78db27af7';
+const PROPERTY_INVENTORY_SHA256 = '438b36a0f84e5b97962a7205358bfaa98f89c28c5d8c85ba46dadbb5a59b2ad4';
+const PRIVATE_BACKUP_VERSION = 36;
 const SOURCES = [
   'Core.gs', 'Storage.gs', 'Embeddings.gs', 'Setup.gs', 'Forms.gs',
-  'UI.gs', 'Matcher.gs', 'ReplyLibrary.gs', 'Workflow.gs', 'ManualMigration.gs',
+  'UI.gs', 'Matcher.gs', 'ReplyLibrary.gs', 'Workflow.gs', 'Evidence.gs', 'ManualMigration.gs',
   'Screenshots.gs', 'ScreenshotDrafts.gs', 'CanvasFormat.gs',
   'ScreenshotInbox.html', 'appsscript.json',
 ];
@@ -31,16 +33,53 @@ function project(directory) {
   return result;
 }
 
+function validManifestTransition(remote, intended) {
+  if (!intended || !intended.webapp ||
+      intended.webapp.access !== 'ANYONE_ANONYMOUS' ||
+      intended.webapp.executeAs !== 'USER_DEPLOYING') return false;
+  if (isDeepStrictEqual(remote, intended)) return true;
+  if (!remote || !intended || !remote.webapp || !intended.webapp ||
+      remote.webapp.access !== 'MYSELF' || intended.webapp.access !== 'ANYONE_ANONYMOUS' ||
+      remote.webapp.executeAs !== 'USER_DEPLOYING' ||
+      intended.webapp.executeAs !== 'USER_DEPLOYING') return false;
+  const adjusted = JSON.parse(JSON.stringify(remote));
+  adjusted.webapp.access = intended.webapp.access;
+  return isDeepStrictEqual(adjusted, intended);
+}
+
+function verifyPrivateHelpers(remote, source) {
+  const helperNames = ['PropertyBACKUP', 'PropertyBackup', 'PropertyInventory'];
+  const hasServer = typeof remote.PropertyBACKUP === 'string';
+  const hasPage = typeof remote.PropertyBackup === 'string';
+  requireCondition(hasServer === hasPage, 'PRIVATE_BACKUP_HELPERS_INCOMPLETE');
+  if (hasServer) {
+    const helperDirectory = path.join(source, '..', 'workflow');
+    const server = fs.readFileSync(path.join(helperDirectory, 'PropertyBackup.gs'), 'utf8')
+      .replace(/\r\n/g, '\n');
+    const page = fs.readFileSync(path.join(helperDirectory, 'PropertyBackup.html'), 'utf8')
+      .replace(/\r\n/g, '\n');
+    requireCondition(remote.PropertyBACKUP === server && remote.PropertyBackup === page,
+      'PRIVATE_BACKUP_HELPER_CHANGED');
+  }
+  if (typeof remote.PropertyInventory === 'string') {
+    const digest = crypto.createHash('sha256').update(remote.PropertyInventory).digest('hex');
+    requireCondition(digest === PROPERTY_INVENTORY_SHA256, 'PROPERTY_INVENTORY_CHANGED');
+  }
+  return helperNames;
+}
+
 function prepare(source, backup, upload) {
   const remote = project(backup);
   const allowed = new Set(SOURCES.map(name => name.replace(/\.(gs|html)$/, '')));
   allowed.add('test');
+  const privateHelpers = verifyPrivateHelpers(remote, source);
+  privateHelpers.forEach(name => allowed.add(name));
   requireCondition(Object.keys(remote).every(name => allowed.has(name)), 'UNREVIEWED_REMOTE_FILES');
   requireCondition(typeof remote.test === 'string', 'DIAGNOSTIC_HELPER_MISSING');
   const digest = crypto.createHash('sha256').update(remote.test).digest('hex');
   requireCondition(digest === HELPER_SHA256, 'DIAGNOSTIC_HELPER_CHANGED');
   const manifest = JSON.parse(fs.readFileSync(path.join(source, 'appsscript.json'), 'utf8'));
-  requireCondition(isDeepStrictEqual(remote['appsscript.json'].webapp, manifest.webapp),
+  requireCondition(validManifestTransition(remote['appsscript.json'], manifest),
     'WEBAPP_CONFIGURATION_CHANGED');
   fs.mkdirSync(upload);
   for (const name of SOURCES) fs.copyFileSync(path.join(source, name), path.join(upload, name));
@@ -88,7 +127,11 @@ function deploy(env, root, report, clasp = runClasp) {
     const deployments = JSON.parse(clasp(backup, ['--json', 'list-deployments']));
     const current = deployments.find(item => item.deploymentId === deploymentId);
     requireCondition(current && Number.isInteger(current.versionNumber), 'EXISTING_VERSIONED_DEPLOYMENT_REQUIRED');
+    requireCondition(current.versionNumber !== PRIVATE_BACKUP_VERSION, 'PRIVATE_BACKUP_DEPLOYMENT_TARGET');
+    requireCondition(deployments.some(item => item.versionNumber === PRIVATE_BACKUP_VERSION),
+      'PRIVATE_BACKUP_DEPLOYMENT_MISSING');
     report.previousDeploymentVersion = current.versionNumber;
+    report.privateBackupVersion = PRIVATE_BACKUP_VERSION;
     prepare(path.join(root, 'PHCEP', 'apps-script'), backup, upload);
     const intended = project(upload);
     report.stage = 'backup_version';
@@ -121,10 +164,13 @@ function deploy(env, root, report, clasp = runClasp) {
     const after = JSON.parse(clasp(upload, ['--json', 'list-deployments']));
     requireCondition(after.some(item => item.deploymentId === deploymentId &&
       item.versionNumber === report.newVersion), 'DEPLOYMENT_VERIFICATION_FAILED');
+    requireCondition(after.some(item => item.versionNumber === PRIVATE_BACKUP_VERSION),
+      'PRIVATE_BACKUP_DEPLOYMENT_MISSING');
     report.deployment = 'verified';
     report.status = 'deployed';
     report.stage = 'complete';
-    report.helpers = 'preserved_exactly';
+    report.helpers = 'private_helpers_excluded_from_line_version';
+    report.privateBackup = 'version_36_preserved';
   } finally {
     fs.rmSync(workspace, { recursive: true, force: true });
   }
@@ -168,4 +214,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { deploy, prepare, project, verifyWebApp, SCRIPT_ID };
+module.exports = { deploy, prepare, project, validManifestTransition, verifyWebApp, SCRIPT_ID };

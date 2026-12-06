@@ -3,7 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { deploy, prepare, verifyWebApp, SCRIPT_ID } = require('../workflow/deploy-code.cjs');
+const {
+  deploy, prepare, validManifestTransition, verifyWebApp, SCRIPT_ID,
+} = require('../workflow/deploy-code.cjs');
 
 const root = path.resolve(__dirname, '..', '..');
 const source = path.join(root, 'PHCEP', 'apps-script');
@@ -89,6 +91,7 @@ function harness(t, options = {}) {
   };
   const calls = [];
   let uploaded;
+  let savedBackupHasHelpers = false;
   let version = 8;
   let deployed = 8;
   function clasp(directory, args) {
@@ -101,28 +104,61 @@ function harness(t, options = {}) {
         if (options.corruptSource) fs.appendFileSync(path.join(directory, 'Core.gs'), '\n// drift');
       } else {
         for (const name of fs.readdirSync(source).filter(name => /\.(gs|html|json)$/.test(name) && !name.startsWith('.'))) {
+          if (options.legacyEvidence && name === 'Evidence.gs') continue;
           if (options.legacyScreenshots && [
             'Screenshots.gs', 'ScreenshotDrafts.gs', 'CanvasFormat.gs', 'ScreenshotInbox.html'
           ].includes(name)) continue;
-          fs.copyFileSync(path.join(source, name), path.join(directory, name));
+          const sourcePath = path.join(source, name);
+          if (name === 'appsscript.json') {
+            const manifest = JSON.parse(fs.readFileSync(sourcePath, 'utf8'));
+            manifest.webapp.access = 'MYSELF';
+            fs.writeFileSync(path.join(directory, name), JSON.stringify(manifest, null, 2));
+          } else {
+            fs.copyFileSync(sourcePath, path.join(directory, name));
+          }
         }
         fs.writeFileSync(path.join(directory, 'test.js'), helper + (options.changedHelper ? '\n' : ''));
         if (options.extraFile) fs.writeFileSync(path.join(directory, 'Other.gs'), 'function other() {}');
+        if (options.changedInventory) {
+          fs.writeFileSync(path.join(directory, 'PropertyInventory.js'), 'function changedInventory() {}');
+        }
+        if (options.incompleteBackupHelpers) {
+          fs.copyFileSync(path.join(root, 'PHCEP', 'workflow', 'PropertyBackup.gs'),
+            path.join(directory, 'PropertyBACKUP.js'));
+        } else {
+          fs.copyFileSync(path.join(root, 'PHCEP', 'workflow', 'PropertyBackup.gs'),
+            path.join(directory, 'PropertyBACKUP.js'));
+          fs.copyFileSync(path.join(root, 'PHCEP', 'workflow', 'PropertyBackup.html'),
+            path.join(directory, 'PropertyBackup.html'));
+        }
+      }
+      if (path.basename(directory) === 'saved-backup') {
+        savedBackupHasHelpers = fs.existsSync(path.join(directory, 'PropertyBACKUP.js')) &&
+          fs.existsSync(path.join(directory, 'PropertyBackup.html'));
       }
       return '';
     }
     if (args.includes('list-deployments')) {
-      return JSON.stringify([{ deploymentId: options.wrongDeployment ? 'another' : deploymentId,
-        versionNumber: deployed }]);
+      const currentVersion = options.targetIsPrivateBackup ? 36 : deployed;
+      const deployments = [{ deploymentId: options.wrongDeployment ? 'another' : deploymentId,
+        versionNumber: currentVersion }];
+      if (!options.missingPrivateBackup && !options.targetIsPrivateBackup) {
+        deployments.push({ deploymentId: 'private-backup', versionNumber: 36 });
+      }
+      return JSON.stringify(deployments);
     }
     if (args.includes('create-version')) return JSON.stringify({ versionNumber: ++version });
     if (args[0] === 'push') {
       uploaded = directory;
+      assert.equal(fs.existsSync(path.join(directory, 'PropertyBACKUP.js')), false);
+      assert.equal(fs.existsSync(path.join(directory, 'PropertyBackup.html')), false);
       assert.equal(fs.readFileSync(path.join(directory, 'test.js'), 'utf8'), helper);
       assert.equal(fs.readFileSync(path.join(directory, 'ScreenshotInbox.html'), 'utf8'),
         fs.readFileSync(path.join(source, 'ScreenshotInbox.html'), 'utf8'));
       assert.equal(fs.readFileSync(path.join(directory, 'Screenshots.gs'), 'utf8'),
         fs.readFileSync(path.join(source, 'Screenshots.gs'), 'utf8'));
+      assert.equal(fs.readFileSync(path.join(directory, 'Evidence.gs'), 'utf8'),
+        fs.readFileSync(path.join(source, 'Evidence.gs'), 'utf8'));
       return '';
     }
     if (args[0] === 'redeploy') {
@@ -131,18 +167,21 @@ function harness(t, options = {}) {
     }
     assert.fail('Unexpected clasp operation');
   }
-  return { env, calls, clasp, temp };
+  return { env, calls, clasp, temp, get savedBackupHasHelpers() { return savedBackupHasHelpers; } };
 }
 
-test('code-only deployment backs up first, preserves helpers, verifies version and redeploys existing URL', t => {
+test('code-only deployment backs up private helpers and redeploys only the LINE deployment', t => {
   const h = harness(t);
   const report = {};
   deploy(h.env, root, report, h.clasp);
   assert.deepEqual(report, {
     stage: 'complete', previousDeploymentVersion: 8, backupVersion: 9,
     sourceUpload: 'verified', newVersion: 10, deployment: 'verified',
-    status: 'deployed', helpers: 'preserved_exactly',
+    status: 'deployed', privateBackupVersion: 36,
+    helpers: 'private_helpers_excluded_from_line_version',
+    privateBackup: 'version_36_preserved',
   });
+  assert.equal(h.savedBackupHasHelpers, true);
   const backup = h.calls.findIndex(args => args.includes('create-version'));
   const push = h.calls.findIndex(args => args[0] === 'push');
   const redeploy = h.calls.find(args => args[0] === 'redeploy');
@@ -172,10 +211,21 @@ test('deployment adds the screenshot server and HTML to a pre-screenshot project
   assert.equal(report.sourceUpload, 'verified');
 });
 
+test('deployment includes evidence storage when absent from the previous project', t => {
+  const h = harness(t, { legacyEvidence: true });
+  const report = {};
+  deploy(h.env, root, report, h.clasp);
+  assert.equal(report.sourceUpload, 'verified');
+});
+
 for (const [option, error] of [
   ['changedHelper', 'DIAGNOSTIC_HELPER_CHANGED'],
   ['extraFile', 'UNREVIEWED_REMOTE_FILES'],
+  ['changedInventory', 'PROPERTY_INVENTORY_CHANGED'],
+  ['incompleteBackupHelpers', 'PRIVATE_BACKUP_HELPERS_INCOMPLETE'],
   ['wrongDeployment', 'EXISTING_VERSIONED_DEPLOYMENT_REQUIRED'],
+  ['missingPrivateBackup', 'PRIVATE_BACKUP_DEPLOYMENT_MISSING'],
+  ['targetIsPrivateBackup', 'PRIVATE_BACKUP_DEPLOYMENT_TARGET'],
 ]) {
   test(`${error} blocks all remote writes`, t => {
     const h = harness(t, { [option]: true });
@@ -193,16 +243,24 @@ test('uploaded source mismatch blocks redeployment and reports an uncertain uplo
   assert.equal(h.calls.some(args => args[0] === 'redeploy'), false);
 });
 
-test('web-app execution identity and access must remain unchanged', t => {
+test('only the known owner-only HEAD to anonymous LINE manifest transition is accepted', t => {
   const h = harness(t);
   const backup = path.join(h.temp, 'before');
   fs.mkdirSync(backup);
   h.clasp(backup, ['clone', SCRIPT_ID]);
   const manifestPath = path.join(backup, 'appsscript.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestPath));
-  manifest.webapp.access = 'MYSELF';
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest));
-  assert.throws(() => prepare(source, backup, path.join(h.temp, 'upload')), /WEBAPP_CONFIGURATION_CHANGED/);
+  const remote = JSON.parse(fs.readFileSync(manifestPath));
+  const intended = JSON.parse(fs.readFileSync(path.join(source, 'appsscript.json')));
+  assert.equal(validManifestTransition(remote, intended), true);
+  assert.doesNotThrow(() => prepare(source, backup, path.join(h.temp, 'upload')));
+  const privateManifest = JSON.parse(JSON.stringify(intended));
+  privateManifest.webapp.access = 'MYSELF';
+  assert.equal(validManifestTransition(privateManifest, privateManifest), false);
+  remote.webapp.executeAs = 'USER_ACCESSING';
+  assert.equal(validManifestTransition(remote, intended), false);
+  fs.writeFileSync(manifestPath, JSON.stringify(remote));
+  assert.throws(() => prepare(source, backup, path.join(h.temp, 'invalid-upload')),
+    /WEBAPP_CONFIGURATION_CHANGED/);
 });
 
 test('web-app smoke test sends no signed envelope or clinical event and requires explicit rejection', async () => {
