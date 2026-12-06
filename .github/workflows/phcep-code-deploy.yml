@@ -16,7 +16,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Gateway test dependencies run in this credential-free job; the deploy job
+  # starts from a fresh checkout without them.
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Require main and explicit confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: test "$GITHUB_REF" = refs/heads/main && test "$CONFIRMATION" = DEPLOY
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Install locked gateway dependencies without lifecycle scripts
+        working-directory: PHCEP/gateway
+        run: npm ci --ignore-scripts
+
+      - name: Local regression tests
+        run: |
+          node --test PHCEP/tests/*.test.cjs
+          npm --prefix PHCEP/gateway test
+          python3 -m unittest scripts.test_write_clasp_credentials
+
   deploy-code:
+    needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -32,12 +62,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-
-      - name: Local regression tests
-        run: |
-          node --test PHCEP/tests/*.test.cjs
-          npm --prefix PHCEP/gateway test
-          python3 -m unittest scripts.test_write_clasp_credentials
 
       - name: Install pinned clasp
         run: npm install --global @google/clasp@3.4.1

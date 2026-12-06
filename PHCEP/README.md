@@ -1140,7 +1140,10 @@ service account nor an API-executable deployment is required for this path.
 The script ID must match the independently inspected PHCEP project
 `1CpdImaCVfjNxJvBnD4xrxf5j2zAKI0mzQS-ZXeQ0H2w3aNMBaDLgCeVD`.
 
-This workflow backs up the current editor source as an immutable Apps Script
+This workflow first runs the regression tests, including the gateway tests with
+its locked dependencies, in a separate job that receives no credentials. The
+deployment job then starts from a fresh checkout without those dependencies. It
+backs up the current editor source as an immutable Apps Script
 version before uploading, preserves the exact reviewed remote `test.js`
 diagnostic helper, verifies uploaded and immutable-version source, and confirms
 the existing deployment points to the new version. For the known reconciliation,

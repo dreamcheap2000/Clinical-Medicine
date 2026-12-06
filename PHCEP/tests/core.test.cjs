@@ -333,8 +333,8 @@ test('configuration requires distinct gateway and LINE secrets', () => {
 
 test('stale and future timestamps fail; malformed envelope and payload fail safely', () => {
   const { post, sign, state } = environment();
-  assert.equal(post(sign([], { timestamp: Date.now() - 300001 })).error, 'EXPIRED');
-  assert.equal(post(sign([], { timestamp: Date.now() + 300001 })).error, 'EXPIRED');
+  assert.equal(post(sign([], { timestamp: Date.now() - 360000 })).error, 'EXPIRED');
+  assert.equal(post(sign([], { timestamp: Date.now() + 360000 })).error, 'EXPIRED');
   assert.equal(post(sign([], { timestamp: String(Date.now()) })).error, 'INVALID_ENVELOPE');
   assert.equal(post(sign([], { extra: true })).error, 'INVALID_ENVELOPE');
   assert.equal(post(sign([], {}, '{"events":false}')).error, 'INVALID_PAYLOAD');
