@@ -19,15 +19,18 @@ function buildFiles() {
     "var ss = SpreadsheetApp.getActiveSpreadsheet();\n  if (!ss || ss.getId() !== id) throw new Error('目前試算表與設定不符。');\n  var sheet = ss.getSheetByName(STROKE_LOG);");
   code += "\nfunction strokeOpenMini() {\n  strokeSheet_();\n  var html = HtmlService.createHtmlOutputFromFile('StrokeMini').setWidth(1200).setHeight(800);\n  SpreadsheetApp.getUi().showModalDialog(html, '中風分流：僅限合成測試');\n}\n";
   let html = read('../Flowchart/Acute stroke triage.html');
-  const start = html.indexOf('  <section class="card" id="strokeSheetPrototype">');
-  const end = html.indexOf('  <button id="copyBtn"', start);
-  if (start < 0 || end < 0 || html.indexOf('  <section class="card" id="strokeSheetPrototype">', start + 1) !== -1) {
+  const panel = '    <section id="strokeSheetPrototype">\n';
+  const panelEnd = '    </section>\n';
+  const start = html.indexOf(panel);
+  const end = html.indexOf(panelEnd + '  </section>\n', start);
+  if (start < 0 || end < 0 || html.indexOf(panel, start + 1) !== -1) {
     throw new Error('Cannot locate the standalone OAuth panel in the stroke page.');
   }
-  html = html.slice(0, start) + read('MiniControls.html') + html.slice(end);
-  html = replaceOnce(html, 'mode: standalone-non-phi', 'mode: synthetic-sheet-prototype');
-  html = replaceOnce(html, '預設僅在目前瀏覽器中計算；另有明確啟用、僅限合成資料的獨立測試 Sheet 功能。',
-    '此視窗可將合成測試表單儲存到目前獨立測試 Sheet；不可輸入真實病患資料。');
+  // The OAuth panel lives in the guide tab; the mini-app keeps its save controls visible below all tabs.
+  html = html.slice(0, start) + html.slice(end + panelEnd.length);
+  html = replaceOnce(html, '  <button id="copyBtn"', read('MiniControls.html') + '  <button id="copyBtn"');
+  html = replaceOnce(html, '本工具僅在瀏覽器內計算，未連接醫院系統或傳送急性個案資訊；',
+    '本工具在瀏覽器內計算，可將表單快照儲存到目前試算表；未連接醫院系統或傳送急性個案資訊；');
   html = replaceOnce(html, '<script src="./stroke-coordination.js"></script>', inline(read('../Flowchart/stroke-coordination.js')));
   html = replaceOnce(html, '<script src="./stroke-sheet-client.js"></script>',
     inline(read('../Flowchart/stroke-sheet-client.js')) + '\n' + inline(read('MiniClient.js')));

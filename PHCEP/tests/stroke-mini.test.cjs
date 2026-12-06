@@ -18,6 +18,8 @@ test('mini-app bundle contains the stroke form and current-spreadsheet-only scop
   assert.match(files['StrokeMini.html'], /id="nihssItems"/);
   assert.doesNotMatch(files['StrokeMini.html'], /<script src=/);
   assert.doesNotMatch(files['StrokeMini.html'], /id="strokeClientId"/);
+  assert.match(files['StrokeMini.html'], /  <\/section>\n  <\/div>\n  <section class="card" id="strokeMiniPrototype">/);
+  assert.doesNotMatch(files['StrokeMini.html'], /僅在瀏覽器內計算/);
   const scripts = [...files['StrokeMini.html'].matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.ok(scripts.length >= 4);
   scripts.forEach(script => new vm.Script(script[1]));
