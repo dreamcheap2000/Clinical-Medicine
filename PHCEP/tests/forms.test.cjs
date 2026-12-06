@@ -290,8 +290,9 @@ function environment(options = {}) {
     };
   };
   const ui = {
-    ButtonSet: { YES_NO: 'YES_NO' }, Button: { YES: 'YES' }, answer: 'YES',
+    ButtonSet: { YES_NO: 'YES_NO', OK_CANCEL: 'OK_CANCEL' }, Button: { YES: 'YES', OK: 'OK', CANCEL: 'CANCEL' }, answer: 'YES',
     alert: () => ui.answer,
+    prompt: () => ({ getSelectedButton: () => ui.promptButton || 'OK', getResponseText: () => ui.promptText || '' }),
     createMenu: () => ({ addItem(label, handler) { menuHandlers.push(handler); return this; }, addToUi() {} })
   };
   const context = vm.createContext({
@@ -359,6 +360,8 @@ function environment(options = {}) {
     },
     phcepWithLock_: fn => { assert.equal(locked, false, 'nested lock'); locked = true; try { return fn(); } finally { locked = false; } },
     phcepSpreadsheet_: () => books.get(properties.get('SPREADSHEET_ID')),
+    phcepRows_: (sheet, columns) => sheet.getLastRow() > 1 ?
+      sheet.getRange(2, 1, sheet.getLastRow() - 1, columns).getValues() : [],
     phcepDigest_: value => crypto.createHash('sha256').update(value).digest('hex'),
     phcepFail_: code => { const error = new Error(code); error.phcepCode = code; throw error; },
     phcepLiteral_: value => /^[=+\-@]/.test(String(value)) ? "'" + value : String(value),
@@ -373,7 +376,7 @@ function environment(options = {}) {
       return pushResult;
     }
   });
-  for (const file of ['Setup.gs', 'Forms.gs', 'UI.gs', 'Matcher.gs', 'Workflow.gs', 'ReplyLibrary.gs', 'ManualMigration.gs']) {
+  for (const file of ['Setup.gs', 'Forms.gs', 'UI.gs', 'Matcher.gs', 'Workflow.gs', 'Evidence.gs', 'ReplyLibrary.gs', 'ManualMigration.gs']) {
     vm.runInContext(fs.readFileSync(path.join(root, 'apps-script', file), 'utf8'), context, { filename: file });
   }
   return { context, properties, forms, books, folders, active, triggers, pushes, menuHandlers, ui,
@@ -389,6 +392,235 @@ function setup(options) {
   env.context.setupPHCEP();
   return env;
 }
+
+function evidenceDraft(overrides = {}) {
+  return {
+    requestId: '00000000-0000-4000-8000-000000000001',
+    chainId: '00000000-0000-4000-8000-000000000010',
+    expectedVersion: 0, pmid: '12345', title: 'Synthetic study', journal: 'Test Journal',
+    publicationDate: '2026', question: 'What is the evidence?',
+    answer: 'A reviewed summary.', submitter: 'author@example.org', ...overrides
+  };
+}
+
+test('evidence history is explicit, protected and stores idempotent drafts without publishing', () => {
+  const env = setup();
+  assert.throws(() => env.context.phcepEvidenceSaveDraft_(evidenceDraft()), /EVIDENCE_STORAGE_NOT_INITIALIZED/);
+  env.context.Session.getEffectiveUser = () => ({ getEmail: () => 'outsider@example.org' });
+  assert.throws(() => env.context.initializePHCEPEvidenceStorage(), /Trusted clinician/);
+  env.context.Session.getEffectiveUser = () => ({ getEmail: () => OWNER });
+  env.context.initializePHCEPEvidenceStorage();
+  env.context.initializePHCEPEvidenceStorage();
+  const book = env.book(), history = book.getSheetByName('PHCEP實證版本');
+  const collection = book.getSheetByName('收錄集合'), qa = book.getSheetByName('QA知識庫');
+  assert.equal(history.protections.length, 1);
+  const created = env.context.phcepEvidenceSaveDraft_(evidenceDraft());
+  const repeated = env.context.phcepEvidenceSaveDraft_(evidenceDraft());
+  assert.equal(created.created, true);
+  assert.equal(repeated.created, false);
+  assert.equal(history.getLastRow(), 2);
+  assert.equal(collection.getLastRow(), 2);
+  assert.equal(collection.getRange(2, 2).getValue(), '待審核');
+  assert.match(collection.getRange(2, 4).getValue(), /https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/12345\//);
+  assert.equal(qa.getLastRow(), 1);
+  assert.throws(() => env.context.phcepEvidenceSaveDraft_(evidenceDraft({ answer: 'Altered' })), /EVIDENCE_REQUEST_CONFLICT/);
+});
+
+test('evidence versions require current unmodified draft and approval updates one stable QA entry', () => {
+  const env = setup();
+  env.context.initializePHCEPEvidenceStorage();
+  const first = evidenceDraft();
+  env.context.phcepEvidenceSaveDraft_(first);
+  const book = env.book(), collection = book.getSheetByName('收錄集合');
+  const qa = book.getSheetByName('QA知識庫');
+  assert.equal(env.context.phcepPublishCollectionRow_(book, collection, 2, OWNER), true);
+  assert.equal(qa.getLastRow(), 2);
+  const qaId = qa.getRange(2, 1).getValue();
+  const second = evidenceDraft({ requestId: '00000000-0000-4000-8000-000000000002',
+    expectedVersion: 1, answer: 'An updated summary.' });
+  env.context.phcepEvidenceSaveDraft_(second);
+  assert.equal(qa.getRange(2, 5).getValue().includes('updated'), false);
+  assert.equal(env.context.phcepPublishCollectionRow_(book, collection, 2, OWNER), false);
+  assert.match(collection.getRange(2, 13).getValue(), /較新的草稿/);
+  collection.getRange(3, 3).setValue('Changed after submission');
+  assert.equal(env.context.phcepPublishCollectionRow_(book, collection, 3, OWNER), false);
+  assert.match(collection.getRange(3, 13).getValue(), /內容與送審版本不符/);
+  collection.getRange(3, 3).setValue(second.question);
+  assert.equal(env.context.phcepPublishCollectionRow_(book, collection, 3, OWNER), true);
+  assert.equal(qa.getLastRow(), 2);
+  assert.equal(qa.getRange(2, 1).getValue(), qaId);
+  assert.match(qa.getRange(2, 5).getRichTextValue().getText(), /updated summary/);
+  assert.throws(() => env.context.phcepEvidenceSaveDraft_(evidenceDraft({
+    requestId: '00000000-0000-4000-8000-000000000003', expectedVersion: 0
+  })), /EVIDENCE_VERSION_CONFLICT/);
+});
+
+test('evidence journal recovers interrupted collection write without duplication', () => {
+  const env = setup();
+  env.context.initializePHCEPEvidenceStorage();
+  const collection = env.book().getSheetByName('收錄集合');
+  const history = env.book().getSheetByName('PHCEP實證版本');
+  const append = collection.appendRow.bind(collection);
+  collection.appendRow = () => { throw new Error('simulated write failure'); };
+  assert.throws(() => env.context.phcepEvidenceSaveDraft_(evidenceDraft()), /simulated write failure/);
+  assert.equal(history.getLastRow(), 2);
+  assert.equal(collection.getLastRow(), 1);
+  collection.appendRow = append;
+  assert.equal(env.context.phcepEvidenceSaveDraft_(evidenceDraft()).created, true);
+  assert.equal(env.context.phcepEvidenceSaveDraft_(evidenceDraft()).created, false);
+  assert.equal(history.getLastRow(), 2);
+  assert.equal(collection.getLastRow(), 2);
+  assert.throws(() => env.context.phcepEvidenceSaveDraft_(evidenceDraft({
+    requestId: '00000000-0000-4000-8000-000000000004', expectedVersion: 1, pmid: '999'
+  })), /EVIDENCE_SOURCE_CONFLICT/);
+});
+
+test('evidence rejects tampering and safely handles formula-like drafts', () => {
+  const env = setup();
+  env.context.initializePHCEPEvidenceStorage();
+  const draft = evidenceDraft({ question: '=1+1', answer: '=SUM(A1)' });
+  env.context.phcepEvidenceSaveDraft_(draft);
+  const book = env.book(), collection = book.getSheetByName('收錄集合');
+  assert.equal(collection.getRange(2, 3).getValue(), "'=1+1");
+  assert.equal(collection.getRange(2, 4).getValue().startsWith("'=SUM(A1)"), true);
+  collection.getRange(2, 5).setValue('other');
+  assert.equal(env.context.phcepPublishCollectionRow_(book, collection, 2, OWNER), false);
+  assert.match(collection.getRange(2, 13).getValue(), /實證來源/);
+  collection.getRange(2, 5).setValue('PubMed');
+  assert.equal(env.context.phcepPublishCollectionRow_(book, collection, 2, OWNER), true);
+  assert.throws(() => env.context.phcepEvidenceSaveDraft_(evidenceDraft({
+    requestId: '00000000-0000-4000-8000-000000000005', expectedVersion: 1, answer: "'ambiguous"
+  })), /INVALID_EVIDENCE_DRAFT/);
+});
+
+test('evidence fails closed if history or collection schemas or stored payload are altered', () => {
+  const env = setup();
+  env.context.initializePHCEPEvidenceStorage();
+  const book = env.book(), history = book.getSheetByName('PHCEP實證版本');
+  const collection = book.getSheetByName('收錄集合');
+  env.context.phcepEvidenceSaveDraft_(evidenceDraft());
+  history.getRange(2, 5).setValue('{}');
+  assert.throws(() => env.context.phcepPublishCollectionRow_(book, collection, 2, OWNER), /EVIDENCE_HISTORY_CORRUPT/);
+  history.getRange(1, 1).setValue('wrong header');
+  assert.throws(() => env.context.phcepEvidenceSaveDraft_(evidenceDraft()), /EVIDENCE_SCHEMA_MISMATCH/);
+  history.getRange(1, 1).setValue('操作 ID');
+  collection.getRange(1, 1).setValue('wrong header');
+  assert.throws(() => env.context.phcepEvidenceSaveDraft_(evidenceDraft()), /EVIDENCE_SCHEMA_MISMATCH/);
+});
+
+test('approved evidence stages only to the selected conversation and tracks retry and send', () => {
+  const env = setup({ properties: { CLINICIAN_SEND_ON_EDIT: 'true' } });
+  env.context.initializePHCEPEvidenceStorage();
+  env.context.phcepEvidenceSaveDraft_(evidenceDraft());
+  const book = env.book(), line = book.getSheetByName('LINE對話'), collection = book.getSheetByName('收錄集合');
+  line.appendRow(['message', false, USER, '', '', 'question', '', '', '', '', 'event-1']);
+  book.activeRange = line.getRange(2, 9);
+  env.ui.promptText = '12345';
+  assert.throws(() => env.context.stageSelectedEvidenceDraft(), /找不到已發布/);
+  collection.getRange(2, 2).setValue('核准');
+  assert.equal(env.context.publishApprovedCollections().published, 1);
+  assert.deepEqual(plain(env.context.stageSelectedEvidenceDraft()), { staged: true, sent: false });
+  assert.match(line.getRange(2, 9).getValue(), /A reviewed summary/);
+  assert.equal(env.pushes.length, 0);
+  assert.equal(env.context.phcepEvidenceDraftCounters_(line).staged, 1);
+  assert.match(line.getRange(2, COL.status).getValue(), /手動修改草稿會立即發送/);
+  line.getRange(2, 3).setValue('U' + 'b'.repeat(32));
+  assert.equal(env.context.phcepEvidenceDraftCounters_(line).changed, 1);
+  line.getRange(2, 3).setValue(USER);
+  assert.equal(env.context.stageSelectedEvidenceDraft().staged, true);
+  env.setPushResult({ ok: false, error: 'LINE_HTTP_503' });
+  assert.equal(env.context.sendSelectedDraft(), false);
+  assert.equal(env.context.phcepEvidenceDraftCounters_(line).pending, 1);
+  assert.throws(() => env.context.stageSelectedEvidenceDraft(), /未完成或待確認/);
+  env.setPushResult({ ok: true });
+  assert.equal(env.context.sendSelectedDraft(), true);
+  assert.equal(env.pushes.length, 2);
+  assert.equal(env.pushes[0].key, env.pushes[1].key);
+  assert.equal(env.context.phcepEvidenceDraftCounters_(line).sent, 1);
+  env.context.refreshPHCEPOverview();
+  const overview = book.getSheetByName('總覽').getRange(1, 1, 30, 3).getValues();
+  assert.equal(overview.find(row => row[0] === '實證回覆已發送')[1], 1);
+  assert.throws(() => env.context.stageSelectedEvidenceDraft(), /已發送相同回覆/);
+});
+
+test('evidence staging refuses changed, stale, ambiguous or overwritten content', () => {
+  const env = setup();
+  env.context.initializePHCEPEvidenceStorage();
+  const book = env.book(), line = book.getSheetByName('LINE對話'), collection = book.getSheetByName('收錄集合');
+  line.appendRow(['message', false, USER, '', '', 'question', '', '', '', '', 'event-1']);
+  book.activeRange = line.getRange(2, 9);
+  env.context.phcepEvidenceSaveDraft_(evidenceDraft());
+  collection.getRange(2, 2).setValue('核准');
+  env.context.publishApprovedCollections();
+  env.ui.promptText = '12345';
+  line.getRange(2, 9).setValue('existing unsent draft');
+  assert.throws(() => env.context.stageSelectedEvidenceDraft(), /已有草稿/);
+  line.getRange(2, 9).clearContent();
+  const qa = book.getSheetByName('QA知識庫');
+  qa.getRange(2, 5).setValue('changed reply');
+  assert.throws(() => env.context.stageSelectedEvidenceDraft(), /知識庫內容已變更/);
+  collection.getRange(2, 2).setValue('核准');
+  env.context.publishApprovedCollections();
+  env.context.phcepEvidenceSaveDraft_(evidenceDraft({ requestId: '00000000-0000-4000-8000-000000000002',
+    expectedVersion: 1, answer: 'New version' }));
+  assert.throws(() => env.context.stageSelectedEvidenceDraft(), /較新的草稿/);
+  collection.getRange(3, 2).setValue('核准');
+  env.context.publishApprovedCollections();
+  assert.throws(() => env.context.stageSelectedEvidenceDraft(), /多筆已發布/);
+  env.ui.promptText = 'EVIDENCE-00000000-0000-4000-8000-000000000002';
+  assert.equal(env.context.stageSelectedEvidenceDraft().staged, true);
+  line.getRange(2, 9).setValue('edited draft');
+  assert.equal(env.context.phcepEvidenceDraftCounters_(line).changed, 1);
+  assert.equal(env.pushes.length, 0);
+  env.context.Session.getEffectiveUser = () => ({ getEmail: () => 'outsider@example.org' });
+  assert.throws(() => env.context.stageSelectedEvidenceDraft(), /Trusted clinician/);
+});
+
+test('standalone sheet edit stages approved evidence only for a verified editor and single cell', () => {
+  const env = setup();
+  env.context.initializePHCEPEvidenceStorage();
+  env.context.phcepEvidenceSaveDraft_(evidenceDraft());
+  const book = env.book(), line = book.getSheetByName('LINE對話'), collection = book.getSheetByName('收錄集合');
+  collection.getRange(2, 2).setValue('核准');
+  env.context.publishApprovedCollections();
+  line.appendRow(['message', false, USER, '', '', 'question', '', '', '', '', 'event-1']);
+  const column = env.context.phcepDriveSearchColumn_(line);
+  const cell = line.getRange(2, column);
+  cell.setValue('實證收錄:12345');
+  const triggerUid = env.triggers[0].getUniqueId();
+  env.context.phcepHandleEdit({ range: cell, triggerUid });
+  assert.equal(line.getRange(2, 9).getValue(), '');
+  assert.match(line.getRange(2, COL.status).getValue(), /未加入/);
+  env.context.phcepHandleEdit({ range: cell, triggerUid, user: { getEmail: () => OWNER } });
+  assert.match(line.getRange(2, 9).getValue(), /A reviewed summary/);
+  assert.match(line.getRange(2, COL.status).getValue(), /尚未發送/);
+  assert.equal(env.context.phcepEvidenceDraftCounters_(line).staged, 1);
+  assert.equal(env.pushes.length, 0);
+  line.getRange(2, 9).clearContent();
+  const block = line.getRange(2, column, 2, 1);
+  env.context.phcepHandleEdit({ range: block, triggerUid, user: { getEmail: () => OWNER } });
+  assert.equal(line.getRange(2, 9).getValue(), '');
+  assert.equal(env.pushes.length, 0);
+});
+
+test('ambiguous evidence send remains in manual review without replacing the draft', () => {
+  const env = setup();
+  env.context.initializePHCEPEvidenceStorage();
+  env.context.phcepEvidenceSaveDraft_(evidenceDraft());
+  const book = env.book(), line = book.getSheetByName('LINE對話'), collection = book.getSheetByName('收錄集合');
+  collection.getRange(2, 2).setValue('核准');
+  env.context.publishApprovedCollections();
+  line.appendRow(['message', false, USER, '', '', 'question', '', '', '', '', 'event-1']);
+  book.activeRange = line.getRange(2, 9);
+  env.ui.promptText = '12345';
+  env.context.stageSelectedEvidenceDraft();
+  env.setPushResult({ ok: false, error: 'AMBIGUOUS_EXPIRED' });
+  assert.equal(env.context.sendSelectedDraft(), false);
+  assert.equal(env.context.phcepEvidenceDraftCounters_(line).review, 1);
+  assert.throws(() => env.context.stageSelectedEvidenceDraft(), /未完成或待確認/);
+  assert.equal(env.context.sendSelectedDraft(), false);
+  assert.equal(env.pushes.length, 1);
+});
 
 function submission(env, type, token, responseId = 'response-1', otherAnswers = []) {
   const form = env.forms.get(env.properties.get(type + '_FORM_ID'));

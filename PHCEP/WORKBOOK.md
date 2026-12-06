@@ -272,6 +272,15 @@ and hides private dynamic property names.
 #### GitHub guard rules
 
 - Use **PHCEP code-only deployment** or **PHCEP manual layout deployment**.
+- The code-only workflow accepts only the reviewed remote property helper files,
+  backs them up before upload, excludes them from the anonymous LINE version, and
+  requires the separate version-36 backup deployment to remain listed. Confirm
+  that deployment remains owner-only; never select it as the LINE target.
+- The only accepted web-app manifest transition is the reviewed owner-only editor
+  HEAD to anonymous LINE deployment setting. Any other manifest drift blocks
+  deployment.
+- Apps Script triggers run editor HEAD; uploading source can change their handlers
+  even though the workflow does not modify trigger configurations.
 - Never use `.github/workflows/deploy-apps-script.yml` to upload the unrelated
   top-level `apps-script/` source into the PHCEP project. Its guard exists to
   prevent that overwrite.

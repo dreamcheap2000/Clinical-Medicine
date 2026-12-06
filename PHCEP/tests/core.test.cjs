@@ -192,7 +192,7 @@ function environment() {
     console: { log() { throw new Error('No logging allowed'); }, error() { throw new Error('No logging allowed'); } },
     Logger: { log() { throw new Error('No logging allowed'); } }
   });
-  for (const name of ['Storage.gs', 'Matcher.gs', 'Workflow.gs', 'Core.gs'])
+  for (const name of ['Storage.gs', 'Matcher.gs', 'Workflow.gs', 'Evidence.gs', 'Core.gs'])
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../apps-script', name), 'utf8'), context);
   const sign = (events = [], changes = {}, raw) => {
     const envelope = {
@@ -211,6 +211,41 @@ function environment() {
   };
   return { state, context, sign, post };
 }
+
+test('evidence ingress is disabled by default, signed separately and consumes nonces', () => {
+  const { state, context, post } = environment();
+  const draft = { requestId: crypto.randomUUID(), chainId: crypto.randomUUID(), expectedVersion: 0,
+    pmid: '12345', title: 'Synthetic study', journal: '', publicationDate: '',
+    question: 'Question', answer: 'Summary', submitter: 'author@example.org' };
+  const secret = 'evidence-test-secret-distinct-at-least-32-chars';
+  state.properties.PHCEP_EVIDENCE_SIGNING_SECRET = secret;
+  const sign = (key = secret) => {
+    const envelope = { version: 1, action: 'evidence_draft', timestamp: Date.now(),
+      nonce: crypto.randomUUID(), rawBody: Buffer.from(JSON.stringify(draft)).toString('base64') };
+    const canonical = `1\n${envelope.action}\n${envelope.timestamp}\n${envelope.nonce}\n${envelope.rawBody}`;
+    envelope.signature = crypto.createHmac('sha256', key).update(canonical).digest('base64');
+    return envelope;
+  };
+  let saves = 0;
+  context.phcepEvidenceSaveDraft_ = value => {
+    assert.ok(state.locked);
+    assert.equal(value.submitter, 'author@example.org');
+    saves++;
+    return { created: saves === 1, version: 1, collectionKey: 'EVIDENCE-' + value.requestId };
+  };
+  assert.equal(post(sign()).error, 'EVIDENCE_DISABLED');
+  state.properties.PHCEP_EVIDENCE_INBOX_ENABLED = 'true';
+  assert.equal(post(sign(state.properties.GATEWAY_SIGNING_SECRET)).error, 'AUTHENTICATION');
+  const valid = sign();
+  const tampered = { ...valid, rawBody: Buffer.from('{}').toString('base64') };
+  assert.equal(post(tampered).error, 'AUTHENTICATION');
+  assert.equal(post(valid).ok, true);
+  assert.equal(post(valid).error, 'REPLAY');
+  assert.equal(post(sign()).result.created, false);
+  assert.equal(saves, 2);
+  state.properties.PHCEP_EVIDENCE_SIGNING_SECRET = state.properties.GATEWAY_SIGNING_SECRET;
+  assert.equal(post(sign()).error, 'CONFIGURATION');
+});
 
 const event = (id = 'message-1', changes = {}) => ({
   type: 'message', webhookEventId: `webhook-${id}`, timestamp: Date.now(),

@@ -61,7 +61,7 @@ function phcepEnsureReplyControls_(ss) {
     if (line.getMaxColumns() < column) line.insertColumnsAfter(line.getMaxColumns(), column - line.getMaxColumns());
     line.getRange(1, column).setValue(PHCEP_DRIVE_SEARCH_);
   }
-  line.getRange(1, column).setNote('輸入檔名、群組或關鍵字，更新 H 建議；留白使用病患問題。不會發送訊息。');
+  line.getRange(1, column).setNote('輸入檔名、群組或關鍵字更新 H 建議；輸入「實證收錄:PMID」可加入已發布實證草稿。均不會發送訊息。');
   library.getRange(1, 5).setNote('保留可編輯關鍵字，每行一項；供本機文字匹配使用。');
 }
 

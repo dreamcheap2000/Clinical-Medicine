@@ -903,6 +903,66 @@ test('URL paste stays an editable card until explicit import and failed imports 
   assert.equal(h.calls.filter(call => /askScreenshot|saveScreenshot/.test(call.name)).length, 0);
 });
 
+test('AI templates and selected-source search remain local until an explicit send', async () => {
+  const h = await client({
+    getScreenshotInbox: () => ({ groups: [], maxBytes: 5 * 1024 * 1024, ai: clientAIConfig() })
+  });
+  h.context.setTextDraft('Public alpha Alpha', 'Selected', '', 'https://www.cdc.gov/example');
+  h.context.setTextDraft('alpha excluded', 'Excluded');
+  h.elements.items.children[1].children[1].children[3].children[0].checked = false;
+  h.elements.aiPreset.value = 'sources';
+  h.elements.aiPresetApply.events.click();
+  assert.match(h.elements.aiPrompt.value, /來源/);
+  h.elements.aiSourceQuery.value = 'alpha';
+  h.elements.aiSourceSearch.events.click();
+  assert.match(h.elements.aiSourceStatus.textContent, /找到 2 處/);
+  assert.equal(h.elements.aiSourceResults.children.length, 2);
+  assert.equal(h.elements.aiSourceResults.children[0].children[0].href, 'https://www.cdc.gov/example');
+  assert.equal(h.calls.filter(call => /askScreenshot|importScreenshotURL/.test(call.name)).length, 0);
+  h.elements.aiSourceQuery.value = ' ';
+  h.elements.aiSourceSearch.events.click();
+  assert.match(h.elements.aiSourceStatus.textContent, /輸入關鍵字/);
+  assert.equal(h.elements.aiSourceResults.children.length, 0);
+});
+
+test('AI response displays only selected source URLs and reported Google token usage', async () => {
+  const h = await client({
+    getScreenshotInbox: () => ({ groups: [], maxBytes: 5 * 1024 * 1024, ai: clientAIConfig() }),
+    askScreenshotAI: () => ({ answer: 'Synthetic summary', model: 'gemini', provider: 'google',
+      totalTokens: 123, memoryUrl: 'https://docs.google.com/private' })
+  });
+  h.context.setTextDraft('public text', 'First', '', 'https://www.cdc.gov/example');
+  h.context.setTextDraft('other text', 'Second', '', 'https://www.who.int/example');
+  h.elements.items.children[1].children[1].children[3].children[0].checked = false;
+  h.elements.aiPrompt.value = 'Summarize'; h.elements.aiPrompt.events.input();
+  await h.elements.aiSend.events.click();
+  assert.equal(h.elements.aiSources.hidden, false);
+  assert.equal(h.elements.aiSourcesList.children.length, 1);
+  assert.equal(h.elements.aiSourcesList.children[0].children[0].href, 'https://www.cdc.gov/example');
+  assert.match(h.elements.aiUsage.textContent, /123 tokens/);
+  assert.doesNotMatch(h.calls.find(call => call.name === 'askScreenshotAI').args[0].sourceText, /other text/);
+  h.elements.aiReset.events.click();
+  assert.equal(h.elements.aiSources.hidden, true);
+  assert.equal(h.elements.aiUsage.textContent, '');
+});
+
+test('selected-text limit counts source labels and flags truncated imports', async () => {
+  const h = await client({
+    getScreenshotInbox: () => ({ groups: [], maxBytes: 5 * 1024 * 1024, ai: clientAIConfig() }),
+    importScreenshotURL: url => ({ kind: 'text', name: 'Public', text: 'x'.repeat(12000), sourceUrl: url, truncated: true })
+  });
+  h.elements.sourceURL.value = 'https://www.cdc.gov/example';
+  await h.elements.urlImport.events.click();
+  h.elements.aiPrompt.value = 'Summarize'; h.elements.aiPrompt.events.input();
+  assert.equal(h.elements.aiSend.disabled, true);
+  assert.match(h.elements.aiContextBudget.textContent, /縮短/);
+  assert.match(h.elements.items.children[0].children[1].children[2].textContent, /僅匯入前 12000 字/);
+  const text = h.elements.items.children[0].children[1].children[8];
+  text.value = 'short extract'; text.events.input();
+  assert.equal(h.elements.aiSend.disabled, false);
+  assert.doesNotMatch(h.elements.aiContextBudget.textContent, /縮短/);
+});
+
 test('mixed clipboard paste appends both source types and checkable copying uses image bytes plus escaped HTML', async () => {
   const h = await client({ getScreenshotInbox: () => ({ groups: [], maxBytes: 5 * 1024 * 1024, ai: clientAIConfig() }) });
   h.documentEvents.paste({ clipboardData: {

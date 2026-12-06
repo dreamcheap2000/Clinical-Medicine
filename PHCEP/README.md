@@ -1142,18 +1142,27 @@ The script ID must match the independently inspected PHCEP project
 
 This workflow backs up the current editor source as an immutable Apps Script
 version before uploading, preserves the exact reviewed remote `test.js`
-diagnostic helpers, verifies uploaded and immutable-version source, and confirms
-the existing deployment points to the new version. A smoke test sends only an
-unsigned empty JSON object and requires `INVALID_ENVELOPE`, before any event
-processing or spreadsheet write; it also surfaces missing runtime configuration.
-Unrecognized extra files,
-changed diagnostic helpers, a different web-app configuration, or a deployment
-that does not belong to the project block the operation. It never calls setup,
-migration, diagnostics, synthetic events, or any Apps Script Execution API function;
-it does not change Script Properties, Forms, triggers, LINE, or Render settings.
-Existing triggers use saved source, so an upload can affect them before the web
-app is redeployed. There is no automatic rollback; the summary records the
-previous deployed version and the editor-source backup version for recovery.
+diagnostic helper, verifies uploaded and immutable-version source, and confirms
+the existing deployment points to the new version. For the known reconciliation,
+it verifies the remote property-backup helpers against the local templates and
+the inventory helper against its reviewed hash, includes them in the pre-upload
+source backup, and excludes them from the public LINE version. It requires the
+separate version-36 backup deployment to remain listed and rejects version 36 as
+the LINE target; the backup deployment's owner-only access is a separately
+verified setting. The only accepted manifest difference is the known
+owner-only editor HEAD to anonymous LINE web-app access transition.
+
+A smoke test sends only an unsigned empty JSON object and requires
+`INVALID_ENVELOPE`, before any event processing or spreadsheet write; it also
+surfaces missing runtime configuration. Unrecognized extra files, changed
+diagnostic helpers, changed private helpers, an unrecognized manifest difference,
+or a deployment that does not belong to the project block the operation. It
+never calls setup, migration, diagnostics, synthetic events, or any Apps Script
+Execution API function; it does not change Script Properties, Forms, trigger
+configuration, LINE, or Render settings. Existing triggers use editor HEAD, so
+they can execute uploaded handlers before the web app is redeployed. There is no
+automatic rollback; the summary records the previous deployed version and the
+editor-source backup version for recovery.
 
 Do not run **Deploy Apps Script** against this same project: that separate
 workflow uploads the incompatible top-level `apps-script/` backend. Do not merge

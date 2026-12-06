@@ -10,11 +10,13 @@ function onOpen() {
     .addItem('🆕 確認建立新的每日健康邀請', 'sendNewSelectedVitalsInvitation')
     .addItem('📤 批次發送勾選的問卷', 'sendBatchQuestionnaireFromCheckboxes')
     .addItem('📨 確認發送選取列草稿', 'sendSelectedDraft')
+    .addItem('📖 將已發布實證放入選取列草稿', 'stageSelectedEvidenceDraft')
     .addItem('⚠️ 啟用 I 欄編輯即發送（需確認）', 'enableClinicianSendOnEdit')
     .addItem('🛑 停用 I 欄編輯即發送', 'disableClinicianSendOnEdit')
     .addItem('🧭 遷移版面（總覽／操作欄／收錄集合）', 'migratePHCEPLayout')
     .addItem('📊 重新整理總覽', 'refreshPHCEPOverview')
     .addItem('📚 發布已核准的收錄項目', 'publishApprovedCollections')
+    .addItem('📖 建立實證版本紀錄', 'initializePHCEPEvidenceStorage')
     .addItem('🖼️ 開啟截圖／LINE 草稿工作區', 'openScreenshotInbox')
     .addToUi();
 }
@@ -497,6 +499,29 @@ function phcepHandleEdit(e) {
     }
     if (col > 12) {
       if (col === phcepDriveSearchColumn_(sheet)) {
+        const search = String(range.getValue() || '').trim();
+        if (search.indexOf('實證收錄:') === 0) {
+          try {
+            phcepEditorEmail_(e);
+            phcepStageEvidenceDraft_(sheet.getParent(), sheet, phcepRowIdentity_(sheet, row),
+              search.slice('實證收錄:'.length).trim());
+          } catch (error) {
+            const known = ['此列有未完成或待確認的回覆，請先處理後再加入草稿。',
+              '此列已發送相同回覆；請先確認，不要重複發送。',
+              '此列已有草稿，請先處理；不會覆寫。',
+              '此 PMID 有多筆已發布實證；請改用收錄集合 A 欄的完整識別碼。',
+              '找不到已發布的實證項目。',
+              '請輸入 PMID 或完整的 EVIDENCE 收錄識別碼。',
+              'QA 知識庫內容已變更，請先重新審核。',
+              '實證回覆超過 LINE 文字長度，請先修訂並重新審核。'];
+            const detail = error && known.indexOf(error.message) !== -1 ? error.message :
+              '請確認已發布版本、草稿、收件列及授權。';
+            if (layout) phcepSetLineStatus_(sheet, row, layout,
+              '❌ 實證草稿未加入：' + detail);
+            sheet.getParent().toast('實證草稿未加入；請檢查操作結果與收錄集合。', 'PHCEP', 8);
+          }
+          return;
+        }
         try {
           phcepEditorEmail_(e);
           phcepApplySuggestions_(sheet.getParent(), sheet, row, sheet.getRange(row, 6).getValue());

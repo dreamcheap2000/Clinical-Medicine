@@ -159,6 +159,7 @@ function phcepRefreshOverview_(ss) {
   });
   var outbox = ss.getSheetByName('PHCEP寄件匣');
   var collections = ss.getSheetByName(PHCEP_COLLECTION_SHEET_);
+  var evidenceDrafts = phcepEvidenceDraftCounters_(ss.getSheetByName('LINE對話'));
   var counters = {
     pendingOutbox: phcepCountRows_(outbox, 3, function(value) { return value === 'PENDING' || value === 'FAILED'; }),
     manualReviewOutbox: phcepCountRows_(outbox, 3, function(value) { return value === 'AMBIGUOUS_EXPIRED'; }),
@@ -175,6 +176,12 @@ function phcepRefreshOverview_(ss) {
   rows.push(['收錄待審核', counters.collectionPending, '收錄集合 B 欄改為「核准」才會發布']);
   rows.push(['收錄已核准未發布', counters.collectionApproved, '可重新選取「核准」或執行 publishApprovedCollections']);
   rows.push(['事件處理未完成', counters.incompleteEvents, '勿刪除 PHCEP事件 金鑰']);
+  rows.push(['實證草稿待確認發送', evidenceDrafts.staged, '請檢查 LINE對話 I 欄，再自行確認發送']);
+  rows.push(['實證回覆處理中／待重試', evidenceDrafts.pending, '沿用原寄件匣紀錄；勿盲目重送']);
+  rows.push(['實證回覆需人工確認', evidenceDrafts.review, '檢查 LINE 寄件匣，勿重設金鑰']);
+  rows.push(['實證回覆已發送', evidenceDrafts.sent, '每列最近一次追蹤，不代表病患已讀']);
+  rows.push(['實證草稿或對象已變更', evidenceDrafts.changed, '請檢查 LINE對話，勿視為已發送']);
+  rows.push(['操作狀態格式異常', evidenceDrafts.invalid, '檢查 LINE對話 L 欄；勿刪除寄件紀錄']);
   while (rows.length < PHCEP_OVERVIEW_ROWS_ - 1) rows.push(['', '', '']);
   sheet.getRange(2, 1, rows.length, 3).setValues(rows);
   links.forEach(function(link) {
@@ -454,8 +461,13 @@ function phcepPublishCollectionRow_(ss, sheet, row, editor) {
   var values = sheet.getRange(row, 1, 1, 14).getValues()[0];
   var question = phcepCellText_(sheet.getRange(row, 3)).trim();
   var reply = phcepLinkedText_(values[3], sheet.getRange(row, 4).getRichTextValue()).trim();
+  var evidence = values[4] === 'PubMed' || /^EVIDENCE-/.test(String(values[0] || ''));
+  if (evidence) reply = phcepPlainText_(reply);
   var importance = phcepNormalizeImportance_(values[6]);
   var problem = !question || !reply ? '需有問題與回覆才能發布。' : (!importance.ok ? importance.error : '');
+  if (!problem && evidence) {
+    problem = phcepEvidenceReviewProblem_(ss, values, question, reply);
+  }
   if (problem) {
     sheet.getRange(row, 2).setValue('待審核');
     sheet.getRange(row, 13).setValue(phcepLiteral_('未發布：' + problem));

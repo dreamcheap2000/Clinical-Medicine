@@ -4,10 +4,10 @@ function phcepJson_(result) {
 }
 
 function phcepAuthenticate_(e) {
-  var secret = phcepProperty_('GATEWAY_SIGNING_SECRET');
+  var gatewaySecret = phcepProperty_('GATEWAY_SIGNING_SECRET');
   var lineSecret = phcepProperty_('LINE_CHANNEL_SECRET', ['CHANNEL_SECRET']);
-  if (!phcepValidSecret_(secret, 32) || !phcepValidSecret_(lineSecret) ||
-      secret === lineSecret) phcepFail_('CONFIGURATION');
+  if (!phcepValidSecret_(gatewaySecret, 32) || !phcepValidSecret_(lineSecret) ||
+      gatewaySecret === lineSecret) phcepFail_('CONFIGURATION');
   var envelope;
   try {
     envelope = JSON.parse(e.postData.contents);
@@ -17,13 +17,22 @@ function phcepAuthenticate_(e) {
   if (!envelope || Array.isArray(envelope) ||
       Object.keys(envelope).sort().join(',') !==
         'action,nonce,rawBody,signature,timestamp,version' ||
-      envelope.version !== 1 || envelope.action !== 'events' ||
+      envelope.version !== 1 || (envelope.action !== 'events' && envelope.action !== 'evidence_draft') ||
       typeof envelope.timestamp !== 'number' || !Number.isSafeInteger(envelope.timestamp) ||
       typeof envelope.nonce !== 'string' ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(envelope.nonce) ||
       typeof envelope.rawBody !== 'string' || typeof envelope.signature !== 'string')
     phcepFail_('INVALID_ENVELOPE');
-  if (envelope.rawBody.length > 1398104) phcepFail_('INVALID_PAYLOAD');
+  var secret = gatewaySecret;
+  var payloadLimit = 1048576;
+  if (envelope.action === 'evidence_draft') {
+    if (phcepProperty_('PHCEP_EVIDENCE_INBOX_ENABLED') !== 'true') phcepFail_('EVIDENCE_DISABLED');
+    secret = phcepProperty_('PHCEP_EVIDENCE_SIGNING_SECRET');
+    if (!phcepValidSecret_(secret, 32) || secret === gatewaySecret || secret === lineSecret)
+      phcepFail_('CONFIGURATION');
+    payloadLimit = 32768;
+  }
+  if (envelope.rawBody.length > Math.ceil(payloadLimit / 3) * 4) phcepFail_('INVALID_PAYLOAD');
   if (Math.abs(Date.now() - envelope.timestamp) > 300000) phcepFail_('EXPIRED');
   var canonical = '1\n' + envelope.action + '\n' + envelope.timestamp + '\n' +
     envelope.nonce + '\n' + envelope.rawBody;
@@ -36,7 +45,7 @@ function phcepAuthenticate_(e) {
   var payload;
   try {
     var bytes = Utilities.base64Decode(envelope.rawBody);
-    if (bytes.length > 1048576) phcepFail_('INVALID_PAYLOAD');
+    if (bytes.length > payloadLimit) phcepFail_('INVALID_PAYLOAD');
     if (Utilities.base64Encode(bytes) !== envelope.rawBody) phcepFail_('INVALID_PAYLOAD');
     var text = Utilities.newBlob(bytes).getDataAsString('UTF-8');
     if (Utilities.base64Encode(Utilities.newBlob(text).getBytes()) !== envelope.rawBody)
@@ -45,9 +54,14 @@ function phcepAuthenticate_(e) {
   } catch (ignored) {
     phcepFail_('INVALID_PAYLOAD');
   }
-  if (!payload || !Array.isArray(payload.events) || payload.events.length > 100)
-    phcepFail_('INVALID_PAYLOAD');
-  return { envelope: envelope, events: payload.events };
+  if (envelope.action === 'events') {
+    if (!payload || !Array.isArray(payload.events) || payload.events.length > 100)
+      phcepFail_('INVALID_PAYLOAD');
+    return { envelope: envelope, events: payload.events };
+  }
+  try { payload = phcepEvidencePayload_(payload); }
+  catch (invalid) { phcepFail_('INVALID_PAYLOAD'); }
+  return { envelope: envelope, evidence: payload };
 }
 
 function doPost(e) {
@@ -56,14 +70,20 @@ function doPost(e) {
     return phcepWithLock_(function () {
       var ss = phcepSpreadsheet_();
       phcepConsumeNonce_(ss, request.envelope.nonce, request.envelope.timestamp);
+      if (request.envelope.action === 'evidence_draft') {
+        return phcepJson_({ ok: true, result: phcepEvidenceSaveDraft_(request.evidence) });
+      }
       request.events.forEach(function (event) { phcepAcceptEvent_(ss, event); });
       return phcepJson_({ ok: true });
     });
   } catch (error) {
     var allowed = ['CONFIGURATION', 'INVALID_ENVELOPE', 'EXPIRED', 'AUTHENTICATION',
-      'INVALID_PAYLOAD', 'REPLAY', 'BUSY', 'MEDIA_FAILED'];
+      'INVALID_PAYLOAD', 'REPLAY', 'BUSY', 'MEDIA_FAILED', 'EVIDENCE_DISABLED',
+      'EVIDENCE_STORAGE_NOT_INITIALIZED', 'EVIDENCE_REQUEST_CONFLICT', 'EVIDENCE_VERSION_CONFLICT',
+      'EVIDENCE_SOURCE_CONFLICT', 'EVIDENCE_HISTORY_CORRUPT', 'EVIDENCE_COLLECTION_CONFLICT',
+      'EVIDENCE_SCHEMA_MISMATCH'];
     var code = error && allowed.indexOf(error.phcepCode) !== -1 ?
-      error.phcepCode : 'ACCEPTANCE_FAILED';
+      error.phcepCode : error && allowed.indexOf(error.message) !== -1 ? error.message : 'ACCEPTANCE_FAILED';
     return phcepJson_({ ok: false, error: code });
   }
 }
