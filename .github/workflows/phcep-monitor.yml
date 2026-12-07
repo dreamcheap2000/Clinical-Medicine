@@ -37,7 +37,7 @@ jobs:
       - name: Email the deployment owner (alert or requested test)
         if: ${{ !cancelled() && (inputs.send_test_email || (steps.probe.outputs.google_access_denied == 'true' && vars.PHCEP_REAUTH_SMTP_HOST != '')) }}
         env:
-          PHCEP_MONITOR_APPS_SCRIPT_URL: ${{ secrets.PHCEP_MONITOR_APPS_SCRIPT_URL }}
+          CLASP_SCRIPT_ID: ${{ secrets.CLASP_SCRIPT_ID }}
           PHCEP_REAUTH_SMTP_HOST: ${{ vars.PHCEP_REAUTH_SMTP_HOST }}
           PHCEP_REAUTH_SMTP_PORT: ${{ vars.PHCEP_REAUTH_SMTP_PORT }}
           PHCEP_REAUTH_SMTP_USER: ${{ secrets.PHCEP_REAUTH_SMTP_USER }}

@@ -28,6 +28,7 @@ the failing Google grant. In **Settings → Secrets and variables → Actions** 
 
 | Kind | Name | Value |
 | --- | --- | --- |
+| Existing secret | `CLASP_SCRIPT_ID` | Canonical PHCEP Apps Script project ID already used by code-only deployment; not the web-app deployment ID |
 | Secret | `PHCEP_REAUTH_EMAIL_TO` | One private mailbox belonging to the PHCEP web-app deployment owner; not a list |
 | Secret | `PHCEP_REAUTH_EMAIL_FROM` | One sender address approved by the relay |
 | Secrets | `PHCEP_REAUTH_SMTP_USER`, `PHCEP_REAUTH_SMTP_PASSWORD` | Dedicated relay login and password; not the owner's Google password |
@@ -68,20 +69,31 @@ skipping it.
 Check the **Email the deployment owner (alert or requested test)** step for
 `SMTP relay accepted the PHCEP owner email.`, then confirm receipt in the
 owner's inbox (check spam too). SMTP acceptance alone does not establish inbox
-delivery. Do not revoke Google access or alter the deployment URL to test mail.
+delivery. Also open the button in the **new** test email as the owner and confirm
+that it reaches the intended PHCEP Apps Script editor, not a missing `doGet`
+error. No function execution or permission change is needed for this link test.
+Old emails retain their original links. Do not revoke Google access or alter
+the deployment URL to test mail.
 For access recovery, open a **newer** completed monitor run after approval:
 an old failed run remains a historical result, not a live health display.
 
-The **Review PHCEP access on Google** button (or the plain-text link) opens the
-exact monitored `/exec` URL, without tokens or event data. Use a private mailbox
+The **Open PHCEP Apps Script editor** button (or the plain-text link) opens
+`https://script.google.com/home/projects/SCRIPT_ID/edit`, using the existing
+`CLASP_SCRIPT_ID` secret, without tokens or event data. Use a private mailbox
 and relay approved to receive that URL; disable email link tracking/rewriting
-on the relay. As the deployment owner, verify the Google host and project and
-approve only the expected permissions **on Google**. Opening or previewing the
-email cannot grant access. If unsure about the email, use a trusted bookmark.
-If there is no consent prompt, verify the deployment and execute-as settings;
-the owner can also run `validatePHCEPConfiguration` from the trusted Apps Script
-editor to trigger any required consent. Rerun the monitor and use a nonclinical
+on the relay. As the deployment owner, verify the Google host and project,
+select `validatePHCEPConfiguration`, and click **Run**. Approve only the expected
+permissions **on Google** if requested. Do not run setup or migration just to
+renew consent. Opening or previewing the email cannot grant access. If unsure
+about the email, use a trusted bookmark. If consent is already current, verify
+the deployment and execute-as settings. Rerun the monitor and use a nonclinical
 synthetic LINE message to verify ingestion as described below.
+
+The monitored `/exec` endpoint is POST-only; opening it in a browser can report
+`Script function not found: doGet`. It is not the email recovery destination.
+The monitor still sends its unsigned POST to `PHCEP_MONITOR_APPS_SCRIPT_URL`;
+keep that secret unchanged. Correcting the email link needs no Apps Script
+source upload, redeployment, new public handler, or SMTP credential change.
 
 `GOOGLE_HTTP_403` is consistent with the previously observed authorization
 failure, but can have other causes. Follow the [403 troubleshooting

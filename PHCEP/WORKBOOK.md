@@ -268,6 +268,7 @@ and hides private dynamic property names.
 | Name | Kind | Purpose |
 | --- | --- | --- |
 | `PHCEP_MONITOR_APPS_SCRIPT_URL` | Secret / protected setting | Exact PHCEP canonical `/exec` URL for the unsigned invalid-envelope authorization probe |
+| `CLASP_SCRIPT_ID` | Existing GitHub Secret | Also supplies the email button's Apps Script editor project link; do not substitute the web-app deployment ID |
 | `PHCEP_REAUTH_SMTP_HOST`, `PHCEP_REAUTH_SMTP_PORT` | Repository variables | Optional owner alert: hostname enables email; port 587 (STARTTLS, default) or 465 (TLS) |
 | `PHCEP_REAUTH_SMTP_USER`, `PHCEP_REAUTH_SMTP_PASSWORD` | Secrets | Dedicated credentials for the approved email relay; Gmail requires an app password, not the normal account password |
 | `PHCEP_REAUTH_EMAIL_FROM`, `PHCEP_REAUTH_EMAIL_TO` | Secrets | Relay-approved sender and a single private deployment-owner mailbox |
