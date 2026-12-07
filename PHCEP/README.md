@@ -286,12 +286,20 @@ JSON error such as `AUTHENTICATION` or `CONFIGURATION`. Confirm the configured
 deployment URL, execute-as owner, and anonymous web-app access first.
 
 If an unsigned empty POST returns Google's HTML **Access denied / Need access**
-page despite those settings, open the exact `/exec` URL while signed in as the
-deployment owner. If Google shows **Authorization needed**, review and restore
+page despite those settings, open the canonical PHCEP Apps Script project editor
+while signed in as the deployment owner. Select `validatePHCEPConfiguration`
+and click **Run**. If Google shows **Authorization needed**, review and restore
 the trusted project's permissions manually. A deployment can still display
 **Anyone** while its owner's authorization needs renewal. Do not make the
 spreadsheet or media folder public, bypass gateway authentication, or rotate LINE
 credentials merely to resolve this Google authorization failure.
+
+The webhook is POST-only. Opening its `/exec` URL in a browser can display
+**Script function not found: doGet** (找不到以下指令碼函式: doGet); that GET error
+does not establish that Google access is still denied. The
+[recovery email](workflow/MONITORING.md#email-the-deployment-owner-a-google-access-button-optional)
+links to the project editor instead. Do not rerun setup or migration just to
+renew consent, or add a public administration page to suppress this GET error.
 
 After approval, repeat the unsigned empty POST. For a correctly configured PHCEP
 deployment, follow Google's result redirect and expect

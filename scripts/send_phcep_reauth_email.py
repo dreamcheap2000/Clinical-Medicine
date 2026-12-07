@@ -12,9 +12,10 @@ from email.message import EmailMessage
 from email.utils import formatdate
 
 
-def build_message(url: str, sender: str, owner: str, *, test_email: bool = False) -> EmailMessage:
-    if not re.fullmatch(r"https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec", url):
-        raise ValueError("Invalid PHCEP deployment URL")
+def build_message(script_id: str, sender: str, owner: str, *, test_email: bool = False) -> EmailMessage:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", script_id):
+        raise ValueError("Invalid PHCEP Apps Script project ID")
+    url = f"https://script.google.com/home/projects/{script_id}/edit"
     msg = EmailMessage()
     for header, value in (("From", sender), ("To", owner)):
         address = Address(addr_spec=value)
@@ -24,27 +25,28 @@ def build_message(url: str, sender: str, owner: str, *, test_email: bool = False
     msg["Date"] = formatdate(localtime=True)
     msg["Subject"] = "PHCEP: review Google access (HTTP 403)"
     intro = "Google denied all three PHCEP monitor probes (HTTP 403). Owner authorization may need renewal."
-    action = ("Sign in as the PHCEP deployment owner. Check the project and requested permissions "
-              "on Google before approving. Opening this link does not grant access.")
-    verify = ("If there is no prompt, open the trusted PHCEP Apps Script editor as the owner and run "
-              "validatePHCEPConfiguration. If consent is already current, check the deployment settings. "
-              "Run the PHCEP availability monitor again to verify recovery.")
+    action = ("Sign in as the PHCEP deployment owner. Open the project editor below, select "
+              "validatePHCEPConfiguration, and click Run. Review Google's requested permissions "
+              "before approving. Opening this link does not grant access.")
+    verify = ("If consent is already current, check the deployment settings. After approval, start a new "
+              "PHCEP availability monitor run to verify recovery; old failed runs do not update.")
     if test_email:
         msg.replace_header("Subject", "[TEST] PHCEP Google access email")
         intro = "This is a requested test of PHCEP recovery email delivery, not an outage alert."
         action = "No permission approval is needed for this test. The button below is for future recovery."
-        verify = "Check that this message reached the intended owner's inbox and that the link points to Google."
-    msg.set_content(f"{intro}\n\n{action}\n\nReview PHCEP access on Google:\n{url}\n\n{verify}")
+        verify = ("Check that this message reached the intended owner's inbox and the button opens "
+                  "the intended PHCEP Apps Script editor. No need to run anything for this test.")
+    msg.set_content(f"{intro}\n\n{action}\n\nOpen PHCEP Apps Script editor:\n{url}\n\n{verify}")
     msg.add_alternative(
         f'<p>{intro}</p><p>{action}</p><p><a href="{url}" '
         'style="display:inline-block;background:#1558a6;color:#fff;padding:12px 18px;'
-        'border-radius:4px;text-decoration:none">Review PHCEP access on Google</a></p>'
+        'border-radius:4px;text-decoration:none">Open PHCEP Apps Script editor</a></p>'
         f'<p>{verify}</p>', subtype="html")
     return msg
 
 
 def send_alert(*, test_email: bool = False) -> None:
-    msg = build_message(os.environ["PHCEP_MONITOR_APPS_SCRIPT_URL"],
+    msg = build_message(os.environ["CLASP_SCRIPT_ID"],
                         os.environ["PHCEP_REAUTH_EMAIL_FROM"], os.environ["PHCEP_REAUTH_EMAIL_TO"],
                         test_email=test_email)
     host = os.environ["PHCEP_REAUTH_SMTP_HOST"]
@@ -68,7 +70,7 @@ if __name__ == "__main__":
     try:
         send_alert(test_email=args.test)
     except (KeyError, ValueError, MessageError):
-        sys.exit("PHCEP owner email not sent: check the deployment URL, mailbox and SMTP settings.")
+        sys.exit("PHCEP owner email not sent: check CLASP_SCRIPT_ID, mailbox and SMTP settings.")
     except smtplib.SMTPAuthenticationError:
         sys.exit("PHCEP owner email not sent: SMTP authentication failed.")
     except (smtplib.SMTPException, OSError):
