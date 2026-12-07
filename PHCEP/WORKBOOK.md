@@ -268,6 +268,14 @@ and hides private dynamic property names.
 | Name | Kind | Purpose |
 | --- | --- | --- |
 | `PHCEP_MONITOR_APPS_SCRIPT_URL` | Secret / protected setting | Exact PHCEP canonical `/exec` URL for the unsigned invalid-envelope authorization probe |
+| `PHCEP_REAUTH_SMTP_HOST`, `PHCEP_REAUTH_SMTP_PORT` | Repository variables | Optional owner alert: hostname enables email; port 587 (STARTTLS, default) or 465 (TLS) |
+| `PHCEP_REAUTH_SMTP_USER`, `PHCEP_REAUTH_SMTP_PASSWORD` | Secrets | Dedicated credentials for the approved email relay; Gmail requires an app password, not the normal account password |
+| `PHCEP_REAUTH_EMAIL_FROM`, `PHCEP_REAUTH_EMAIL_TO` | Secrets | Relay-approved sender and a single private deployment-owner mailbox |
+
+GitHub supplies `GITHUB_OUTPUT`; the probe writes only a fixed 403 flag there,
+not the deployment URL. See [owner email setup and delivery testing](workflow/MONITORING.md#personal-gmail-setup).
+The manual `send_test_email` input defaults to false and requests one labeled
+test email without revoking Google access.
 
 #### GitHub guard rules
 

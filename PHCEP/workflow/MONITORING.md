@@ -34,9 +34,43 @@ the failing Google grant. In **Settings → Secrets and variables → Actions** 
 | Variable | `PHCEP_REAUTH_SMTP_PORT` | `587` (default, STARTTLS required) or `465` (implicit TLS) |
 | Variable | `PHCEP_REAUTH_SMTP_HOST` | Relay hostname; set last to enable, remove to disable |
 
-Only three Google HTTP 403 responses in one run trigger the email. A recovered
+Only three Google HTTP 403 responses in one scheduled run trigger the email. A recovered
 retry, mixed failures, or a gateway-only failure do not. Email delivery never
 turns a failed check green. Each qualifying run can send another alert.
+
+#### Personal Gmail setup
+
+Personal Gmail uses `smtp.gmail.com`, not the Workspace `smtp-relay.gmail.com`
+service. Set `PHCEP_REAUTH_SMTP_PORT` to `587`. Enable 2-Step Verification and
+create a dedicated [Google app password](https://myaccount.google.com/apppasswords)
+yourself; put that password (without display spaces) in
+`PHCEP_REAUTH_SMTP_PASSWORD`. Never use the normal Google account password or
+paste credentials into chat, workflow inputs, or source. If app passwords are
+unavailable, use another approved relay rather than weakening account security.
+Use the sending Gmail address for both `PHCEP_REAUTH_SMTP_USER` and
+`PHCEP_REAUTH_EMAIL_FROM`, and the private deployment-owner mailbox for
+`PHCEP_REAUTH_EMAIL_TO`. Set `PHCEP_REAUTH_SMTP_HOST` to `smtp.gmail.com` last
+to enable alerts. This SMTP credential is separate from the PHCEP Apps Script
+consent, but Gmail account restrictions or credential revocation can still
+prevent mail delivery. Keep GitHub's built-in failure notifications enabled.
+
+#### Verify email delivery without causing an outage
+
+In **Actions → PHCEP LINE availability monitor → Run workflow**, select the
+reviewed branch and enable **Send one labeled test email to the configured owner**.
+The option defaults to off and is never enabled by scheduled runs. The normal
+probes still run; if they do not report three Google 403 responses, the email
+has a `[TEST]` subject and explicitly says no permission approval is needed.
+If all three probes return 403, a real alert takes precedence, with no second
+test email. Missing email settings fail a requested test instead of silently
+skipping it.
+
+Check the **Email the deployment owner (alert or requested test)** step for
+`SMTP relay accepted the PHCEP owner email.`, then confirm receipt in the
+owner's inbox (check spam too). SMTP acceptance alone does not establish inbox
+delivery. Do not revoke Google access or alter the deployment URL to test mail.
+For access recovery, open a **newer** completed monitor run after approval:
+an old failed run remains a historical result, not a live health display.
 
 The **Review PHCEP access on Google** button (or the plain-text link) opens the
 exact monitored `/exec` URL, without tokens or event data. Use a private mailbox

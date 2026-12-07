@@ -25,7 +25,22 @@ class OwnerEmailTests(unittest.TestCase):
         msg = alert.build_message(URL, SENDER, OWNER)
         self.assertEqual(str(msg["To"]), OWNER)
         self.assertIn(URL, msg.get_body(("plain",)).get_content().splitlines())
+        self.assertIn("Google denied all three", msg.get_body(("plain",)).get_content())
         self.assertIn(f'<a href="{URL}"', msg.get_body(("html",)).get_content())
+
+    def test_delivery_test_does_not_claim_an_outage_or_request_approval(self):
+        with patch.dict("os.environ", SETTINGS, clear=True), patch.object(smtplib, "SMTP") as smtp:
+            alert.send_alert(test_email=True)
+            msg = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
+            self.assertTrue(str(msg["Subject"]).startswith("[TEST]"))
+            self.assertEqual(str(msg["To"]), OWNER)
+            for body_type in ("plain", "html"):
+                body = msg.get_body((body_type,)).get_content()
+                self.assertIn(URL, body)
+                self.assertIn("not an outage alert", body)
+                self.assertIn("No permission approval is needed", body)
+                self.assertNotIn("Google denied", body)
+                self.assertNotIn("validatePHCEPConfiguration", body)
 
     def test_rejects_noncanonical_links_and_extra_recipients(self):
         for url in (URL + "?token=test", URL.replace("script.google.com", "example.invalid")):
