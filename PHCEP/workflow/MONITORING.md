@@ -20,6 +20,35 @@ To enable it:
    controlled failure sends an alert, then restore the configuration and run it
    successfully again.
 
+### Email the deployment owner a Google access button (optional)
+
+GitHub's built-in failure email cannot be customized. The monitor can send a
+separate email through an approved authenticated SMTP relay, independent of
+the failing Google grant. In **Settings → Secrets and variables → Actions** set:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | `PHCEP_REAUTH_EMAIL_TO` | One private mailbox belonging to the PHCEP web-app deployment owner; not a list |
+| Secret | `PHCEP_REAUTH_EMAIL_FROM` | One sender address approved by the relay |
+| Secrets | `PHCEP_REAUTH_SMTP_USER`, `PHCEP_REAUTH_SMTP_PASSWORD` | Dedicated relay login and password; not the owner's Google password |
+| Variable | `PHCEP_REAUTH_SMTP_PORT` | `587` (default, STARTTLS required) or `465` (implicit TLS) |
+| Variable | `PHCEP_REAUTH_SMTP_HOST` | Relay hostname; set last to enable, remove to disable |
+
+Only three Google HTTP 403 responses in one run trigger the email. A recovered
+retry, mixed failures, or a gateway-only failure do not. Email delivery never
+turns a failed check green. Each qualifying run can send another alert.
+
+The **Review PHCEP access on Google** button (or the plain-text link) opens the
+exact monitored `/exec` URL, without tokens or event data. Use a private mailbox
+and relay approved to receive that URL; disable email link tracking/rewriting
+on the relay. As the deployment owner, verify the Google host and project and
+approve only the expected permissions **on Google**. Opening or previewing the
+email cannot grant access. If unsure about the email, use a trusted bookmark.
+If there is no consent prompt, verify the deployment and execute-as settings;
+the owner can also run `validatePHCEPConfiguration` from the trusted Apps Script
+editor to trigger any required consent. Rerun the monitor and use a nonclinical
+synthetic LINE message to verify ingestion as described below.
+
 `GOOGLE_HTTP_403` is consistent with the previously observed authorization
 failure, but can have other causes. Follow the [403 troubleshooting
 instructions](../README.md#google-http-403-even-when-deployment-access-is-anyone);

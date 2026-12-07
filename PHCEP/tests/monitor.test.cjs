@@ -54,12 +54,19 @@ test('transient failures retry, and persistent failures are not hidden', async (
   assert.deepEqual(await retry(async () => {
     count++;
     throw new Error('private');
-  }, async () => {}), { ok: false, reason: 'NETWORK_OR_INVALID_RESPONSE' });
+  }, async () => {}), { ok: false, reason: 'NETWORK_OR_INVALID_RESPONSE', repeatedGoogle403: false });
   assert.equal(count, 3);
 });
 
 test('persistent Google 403 is reported without the response body', async () => {
   const result = await retry(() => checkAppsScript(url, async () =>
     new Response('synthetic-private', { status: 403 })), async () => {});
-  assert.deepEqual(result, { ok: false, reason: 'GOOGLE_HTTP_403' });
+  assert.deepEqual(result, { ok: false, reason: 'GOOGLE_HTTP_403', repeatedGoogle403: true });
+});
+
+test('a final Google 403 after a different failure does not trigger an owner email', async () => {
+  const statuses = [403, 502, 403];
+  const result = await retry(() => checkAppsScript(url, async () =>
+    new Response(null, { status: statuses.shift() })), async () => {});
+  assert.deepEqual(result, { ok: false, reason: 'GOOGLE_HTTP_403', repeatedGoogle403: false });
 });
