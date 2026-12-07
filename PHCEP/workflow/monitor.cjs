@@ -1,5 +1,7 @@
 'use strict';
 
+const { appendFileSync } = require('node:fs');
+
 const MAX_RESPONSE_BYTES = 16384;
 const TIMEOUT_MS = 25000;
 
@@ -65,13 +67,16 @@ async function checkAppsScript(value, fetcher = fetch) {
 }
 
 async function retry(check, pause = ms => new Promise(resolve => setTimeout(resolve, ms))) {
+  let repeatedGoogle403 = true;
   for (let attempt = 0; ; attempt++) {
     try {
       await check();
       return { ok: true };
     } catch (error) {
-      if (attempt < 2) await pause(15000);
-      else return { ok: false, reason: error instanceof ProbeError ? error.code : 'NETWORK_OR_INVALID_RESPONSE' };
+      const reason = error instanceof ProbeError ? error.code : 'NETWORK_OR_INVALID_RESPONSE';
+      if (reason !== 'GOOGLE_HTTP_403') repeatedGoogle403 = false;
+      if (attempt === 2) return { ok: false, reason, repeatedGoogle403 };
+      await pause(15000);
     }
   }
 }
@@ -90,6 +95,8 @@ async function main() {
   ]);
   console.log(`Gateway liveness: ${results[0].ok ? 'PASS' : `FAIL ${results[0].reason}`}`);
   console.log(`Apps Script authorization probe: ${results[1].ok ? 'PASS' : `FAIL ${results[1].reason}`}`);
+  if (results[1].repeatedGoogle403 && process.env.GITHUB_OUTPUT)
+    appendFileSync(process.env.GITHUB_OUTPUT, 'google_access_denied=true\n');
   if (!results.every(result => result.ok)) {
     console.error('See PHCEP/workflow/MONITORING.md; the probe does not establish the failure cause.');
     process.exitCode = 1;

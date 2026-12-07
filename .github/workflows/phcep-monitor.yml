@@ -24,6 +24,18 @@ jobs:
         with:
           node-version: '22'
       - name: Check gateway and Apps Script
+        id: probe
         env:
           PHCEP_MONITOR_APPS_SCRIPT_URL: ${{ secrets.PHCEP_MONITOR_APPS_SCRIPT_URL }}
         run: node PHCEP/workflow/monitor.cjs
+      - name: Email the deployment owner about Google access
+        if: ${{ failure() && steps.probe.outputs.google_access_denied == 'true' && vars.PHCEP_REAUTH_SMTP_HOST != '' }}
+        env:
+          PHCEP_MONITOR_APPS_SCRIPT_URL: ${{ secrets.PHCEP_MONITOR_APPS_SCRIPT_URL }}
+          PHCEP_REAUTH_SMTP_HOST: ${{ vars.PHCEP_REAUTH_SMTP_HOST }}
+          PHCEP_REAUTH_SMTP_PORT: ${{ vars.PHCEP_REAUTH_SMTP_PORT }}
+          PHCEP_REAUTH_SMTP_USER: ${{ secrets.PHCEP_REAUTH_SMTP_USER }}
+          PHCEP_REAUTH_SMTP_PASSWORD: ${{ secrets.PHCEP_REAUTH_SMTP_PASSWORD }}
+          PHCEP_REAUTH_EMAIL_FROM: ${{ secrets.PHCEP_REAUTH_EMAIL_FROM }}
+          PHCEP_REAUTH_EMAIL_TO: ${{ secrets.PHCEP_REAUTH_EMAIL_TO }}
+        run: python3 scripts/send_phcep_reauth_email.py
